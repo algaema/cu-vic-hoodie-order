@@ -8,7 +8,7 @@ const TEST_MODE = true;
 
 const CONFIG = {
   colours: ['深藍色 Navy', '淺灰色 Light grey', '深灰色 Charcoal'],
-  sizes: ['S', 'M', 'L'],
+  sizes: ['M', 'L', 'XL'],
   price: 30,                      // AUD per hoodie
   // Example pictures, in the same order as colours. Upload these files to Google Drive first.
   images: ['hoodie-navy.jpg', 'hoodie-light-grey.jpg', 'hoodie-charcoal.jpg'],
@@ -25,13 +25,27 @@ const CONFIG = {
   etaZh: '2027年4月底（暫定）',
   bank: 'TBD account name, BSB, account number or PayID',
   contactEmail: 'TBD@example.com',
-  sizeChart: 'TBD: 胸闊及衣長 chest and length in cm for S, M, L'
+  // Garment measured flat, in cm.
+  sizeChart: [
+    '（衣服平放量度，厘米 garment measured flat, cm）M / L / XL',
+    '後中身長 Back length: 68 / 70 / 72',
+    '胸寬 Chest width: 58 / 60 / 62',
+    '下擺 Hem width: 45 / 47 / 49',
+    '肩寬 Shoulder: 54.5 / 56.5 / 58.5',
+    '袖長 Sleeve length: 54.5 / 56.5 / 58.5',
+    '袖肥 Upper sleeve: 22.5 / 23.5 / 24.5',
+    '袖口 Cuff: 9.5 / 10 / 10.5',
+    '領寬 Neck width: 23.5 / 24.5 / 25.5',
+    '前領深 Front neck drop: 10 / 10.5 / 11',
+    '後領深 Back neck drop: 2 / 2 / 2',
+    '帽高 Hood height: 38.5 / 39 / 39.5',
+    '帽寬 Hood width: 28.5 / 29 / 29.5'
+  ].join('\n')
 };
 
 if (TEST_MODE) {
   CONFIG.postage.forEach(p => p.fee = 1);
   CONFIG.bank = 'TEST ONLY 測試，請勿付款';
-  CONFIG.sizeChart = 'TEST 測試';
 }
 
 const PICKUP = '於校友活動領取（免費） Collect at an alumni event (free)';
@@ -93,7 +107,7 @@ function createOrderForm() {
     'Expected arrival: ' + CONFIG.eta + '\n' +
     'Collect free at an alumni event, or have it mailed (extra cost per order, ' + postageEn + ').\n' +
     'Your details are used only for this order. Questions: ' + CONFIG.contactEmail + '\n\n' +
-    '尺碼表 Size guide: ' + CONFIG.sizeChart
+    '尺碼表 Size guide\n' + CONFIG.sizeChart
   );
   form.setConfirmationMessage(
     '多謝訂購。總金額及付款資料將電郵給您；如一小時內未收到，請查看垃圾郵件或聯絡 ' +

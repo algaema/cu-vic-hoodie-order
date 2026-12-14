@@ -16,9 +16,9 @@ names. Keep only one copy of each.
 
 | # | Hoodie 1 | Hoodie 2 | Receive by | Expected total ($30 each, dummy $1 postage) |
 |---|---|---|---|---|
-| 1 | Navy S | (blank) | Event | $30 |
-| 2 | Light grey M | Charcoal L | Mail | $61 |
-| 3 | Navy L | Navy L | Event | $60 |
+| 1 | Navy M | (blank) | Event | $30 |
+| 2 | Light grey L | Charcoal XL | Mail | $61 |
+| 3 | Navy XL | Navy XL | Event | $60 |
 
 6. Check:
    - The three pictures show, each under the right colour.
@@ -32,9 +32,9 @@ If something fails, open **Executions** (left menu) and copy the error message.
 
 ## Go live
 1. Run `resetSetup`. Delete the test form and spreadsheet in Google Drive.
-2. Set `TEST_MODE = false` and fill in postage fees, bank details, contact email,
-   size chart and closing date (both languages). Save.
-3. Run `createOrderForm`, add the size chart image, publish, and share the
+2. Set `TEST_MODE = false` and fill in postage fees, bank details, contact email
+   and closing date (both languages). Save.
+3. Run `createOrderForm`, publish, and share the
    members' link.
 
 ## Running the orders
