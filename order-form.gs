@@ -254,6 +254,16 @@ function openAll() {
   };
 }
 
+/**
+ * Order numbers come from a counter, so deleting rows never reuses a number.
+ * Call only while holding the script lock.
+ */
+function nextOrderNo(props) {
+  const next = Number(props.getProperty('lastOrder') || 0) + 1;
+  props.setProperty('lastOrder', String(next));
+  return 'HOODIE' + String(next).padStart(3, '0');
+}
+
 /** Writes one response to Orders. Call only while holding the script lock. */
 function recordResponse(ctx, response) {
   const answer = key => {
@@ -275,10 +285,7 @@ function recordResponse(ctx, response) {
   const count = qty.reduce((a, b) => a + b, 0);
   const notes = answer('notes');
 
-  // Order numbers come from a counter, so deleting rows never reuses a number.
-  const next = Number(ctx.props.getProperty('lastOrder') || 0) + 1;
-  ctx.props.setProperty('lastOrder', String(next));
-  const orderNo = 'HOODIE' + String(next).padStart(3, '0');
+  const orderNo = nextOrderNo(ctx.props);
 
   const sheet = ctx.sheet;
   const row = sheet.getLastRow() + 1;
@@ -366,10 +373,12 @@ function importWhatsAppOrders() {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('sheetId'));
+    const props = PropertiesService.getScriptProperties();
+    const ss = SpreadsheetApp.openById(props.getProperty('sheetId'));
     const paste = whatsAppSheet(ss);
     const sheet = ss.getSheetByName('Orders');
-    const notesCol = HEAD.length + variants().length + 2;
+    const head = sheetHead();
+    const notesCol = head.indexOf('Notes / other quantities') + 1;
 
     const existing = sheet.getLastRow() > 1
       ? sheet.getRange(2, 1, sheet.getLastRow() - 1, notesCol).getValues() : [];
@@ -394,10 +403,10 @@ function importWhatsAppOrders() {
       names.push(order.name.toLowerCase());
 
       const row = sheet.getLastRow() + 1;
-      const values = [new Date(), 'HOODIE' + String(row - 1).padStart(3, '0'), asText(order.name), '', '']
-        .concat(qty, [count, asText('WhatsApp: ' + order.line), false, false, check]);
+      const values = [new Date(), nextOrderNo(props), asText(order.name), '', '']
+        .concat(qty, [count, asText('WhatsApp: ' + order.line), false, false, check, '']);
       sheet.getRange(row, 1, 1, values.length).setValues([values]);
-      sheet.getRange(row, values.length - 2, 1, 2).insertCheckboxes();
+      sheet.getRange(row, head.indexOf('Paid') + 1, 1, 2).insertCheckboxes();
       added++;
       if (!order.qty) unread++;
     });
