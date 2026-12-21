@@ -14,7 +14,7 @@ All three are in `images/`.
 1. Sign in to the association's Google account and open https://script.google.com.
 2. New project. Replace the code with the contents of `order-form.gs`. Save.
 3. Check `TEST_MODE = true`. Choose `createOrderForm` next to **Run**, click **Run**,
-   and allow the permissions.
+   and allow the permissions (these include sending email, for the confirmation emails).
 4. The log shows the form's edit link, the members' link and the order spreadsheet.
    If the edit page has a **Publish** button, click it.
 5. Submit these from the members' link, using your own email:
@@ -28,7 +28,10 @@ All three are in `images/`.
 6. Check:
    - The three pictures show, each under the right colour.
    - The try-on notice (for alumni who missed the BBQ) shows before the grid.
-   - `Orders` has HOODIE001 to 003. Orders 2 and 3 are flagged "Same email".
+   - Typing an address without "@" in 聯絡電郵 is refused.
+   - `Orders` has HOODIE001 to 003. Orders 2 and 3 are flagged "Same email", and order 3
+     is also flagged "See notes".
+   - You got three "[TEST] Hoodie 訂購確認" emails, each with its order number and quantities.
    - `Supplier summary`: Ordered total is 4, Paid is 0. Tick **Paid** on order 2: Paid is 3.
 7. Run `closeOrders`, reload the members' link and check that it shows the closed notice.
 
@@ -41,7 +44,9 @@ If something fails, open **Executions** (left menu) and copy the error message.
 3. Run `createOrderForm`, publish, and share the members' link.
 
 ## Changing something
-Small wording changes: edit the form directly. To rebuild it, run `resetSetup`, delete the
+Small wording changes: edit the form directly. Do not rename, add or remove rows in the
+colour/size grid: answers are matched to the spreadsheet by row name, and a row the
+spreadsheet does not know is flagged in **Check** and not counted. To rebuild it, run `resetSetup`, delete the
 old form and spreadsheet, change `CONFIG`, and run `createOrderForm` again (the members'
 link changes).
 
@@ -65,7 +70,13 @@ imported are skipped. A line someone edited counts as new, so look out for the
 
 ## Running the orders
 - When money arrives, tick **Paid**.
+- Members are asked to put their order number (from the confirmation email) in the
+  transfer description, so you can match each payment to its row.
 - Look at any row flagged in **Check**, and read **Notes / other quantities**: those are
   not counted in `Supplier summary`.
+- If **Executions** shows a failed `onOrder` (e.g. "was not recorded"), run
+  `addMissedOrders`. It adds every form response that is not yet in `Orders` and emails
+  those members. Leave the **Response ID** column alone; it is how this works.
+- Deleting a row in `Orders` is fine: order numbers are never reused.
 - After closing, order from the **Paid** column of `Supplier summary`.
 - Tick **Handed over** as hoodies go out.

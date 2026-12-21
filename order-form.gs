@@ -69,7 +69,7 @@ function paymentText() {
     '收款戶口名稱：' + p.accountName + '\n' +
     'BSB：' + p.bsb + '\n' +
     'Account Number：' + p.accountNumber + '\n' +
-    '收到正式付款通知後，請轉帳並在付款備註填寫校友姓名。' +
+    '收到正式付款通知後，請轉帳，並在付款備註填寫訂單編號（見確認電郵）及校友姓名。' +
     '完成付款後，請將付款截圖連同姓名發送至以下其中一個聯絡方式：\n' +
     '電郵：' + p.email + '\n' +
     'WhatsApp：' + p.whatsapp +
@@ -94,10 +94,16 @@ function createOrderForm() {
 
   const ids = {};
   const text = (key, title, required) => {
-    ids[key] = form.addTextItem().setTitle(title).setRequired(required).getId();
+    const item = form.addTextItem().setTitle(title).setRequired(required);
+    ids[key] = item.getId();
+    return item;
   };
   text('name', '校友姓名', true);
-  text('email', '聯絡電郵', true);
+  text('email', '聯絡電郵（訂單確認會發送至此）', true)
+    .setValidation(FormApp.createTextValidation()
+      .setHelpText('請輸入有效的電郵地址')
+      .requireTextIsEmail()
+      .build());
   text('mobile', '手提電話／WhatsApp', false);
 
   images.forEach((blob, i) => {
@@ -117,6 +123,7 @@ function createOrderForm() {
 
   ids.grid = form.addGridItem()
     .setTitle('請選擇所需顏色及尺碼的數量（只選想訂購的款式，其餘留空）')
+    .setHelpText('如選錯，可按表單底部的「清除表單／Clear form」，所有選擇（包括聯絡資料）會被清除，再重新填寫。')
     .setRows(variants())
     .setColumns(['1', '2'])
     .getId();
@@ -147,7 +154,7 @@ function createOrderForm() {
 
 function setUpSheets(ss) {
   const orders = ss.getSheets()[0].setName('Orders');
-  const head = HEAD.concat(variants(), ['Hoodies', 'Notes / other quantities', 'Paid', 'Handed over', 'Check']);
+  const head = sheetHead();
   orders.appendRow(head);
   orders.setFrozenRows(1);
   orders.getRange(1, 1, 1, head.length).setFontWeight('bold');
@@ -184,6 +191,11 @@ function whatsAppSheet(ss) {
   return sheet;
 }
 
+function sheetHead() {
+  return HEAD.concat(variants(),
+    ['Hoodies', 'Notes / other quantities', 'Paid', 'Handed over', 'Check', 'Response ID']);
+}
+
 function columnLetter(n) {
   let s = '';
   for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s;
@@ -197,38 +209,120 @@ function asText(v) {
 
 function onOrder(e) {
   const lock = LockService.getScriptLock();
-  lock.waitLock(30000);
+  if (!lock.tryLock(300000)) {
+    throw new Error('Busy for 5 minutes, so response ' + e.response.getId() +
+      ' was not recorded. Run addMissedOrders.');
+  }
+  let order;
   try {
-    const props = PropertiesService.getScriptProperties();
-    const ids = JSON.parse(props.getProperty('ids'));
-    const form = FormApp.openById(props.getProperty('formId'));
-    const answer = key => {
-      const r = e.response.getResponseForItem(form.getItemById(ids[key]));
-      return r ? r.getResponse() : '';
-    };
-
-    const grid = answer('grid') || [];
-    const qty = variants().map((v, i) => Number(grid[i]) || 0);
-    const count = qty.reduce((a, b) => a + b, 0);
-    const notes = answer('notes');
-
-    const sheet = SpreadsheetApp.openById(props.getProperty('sheetId')).getSheetByName('Orders');
-    const row = sheet.getLastRow() + 1;
-    const orderNo = 'HOODIE' + String(row - 1).padStart(3, '0');
-    const email = String(answer('email')).toLowerCase();
-    const repeat = row > 2 && sheet.getRange(2, 4, row - 2, 1).getValues()
-      .some(r => String(r[0]).toLowerCase() === email);
-    const check = [
-      repeat ? 'Same email has another order' : '',
-      count === 0 && !notes ? 'No hoodies chosen' : ''
-    ].filter(Boolean).join('; ');
-    const values = [e.response.getTimestamp(), orderNo]
-      .concat(['name', 'email', 'mobile'].map(k => asText(answer(k))))
-      .concat(qty, [count, asText(notes), false, false, check]);
-    sheet.getRange(row, 1, 1, values.length).setValues([values]);
-    sheet.getRange(row, values.length - 2, 1, 2).insertCheckboxes();
+    order = recordResponse(openAll(), e.response);
   } finally {
     lock.releaseLock();
+  }
+  sendConfirmation(order);
+}
+
+/** Adds any form response that is not in Orders yet (e.g. after an error), and emails it. */
+function addMissedOrders() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(300000);
+  const added = [];
+  try {
+    const ctx = openAll();
+    const col = sheetHead().indexOf('Response ID') + 1;
+    const last = ctx.sheet.getLastRow();
+    const done = new Set(last > 1
+      ? ctx.sheet.getRange(2, col, last - 1, 1).getValues().map(r => String(r[0]))
+      : []);
+    ctx.form.getResponses().forEach(r => {
+      if (!done.has(r.getId())) added.push(recordResponse(ctx, r));
+    });
+  } finally {
+    lock.releaseLock();
+  }
+  added.forEach(sendConfirmation);
+  Logger.log('Added ' + added.length + ' missed order(s): ' + added.map(o => o.orderNo).join(', '));
+}
+
+function openAll() {
+  const props = PropertiesService.getScriptProperties();
+  return {
+    props: props,
+    ids: JSON.parse(props.getProperty('ids')),
+    form: FormApp.openById(props.getProperty('formId')),
+    sheet: SpreadsheetApp.openById(props.getProperty('sheetId')).getSheetByName('Orders')
+  };
+}
+
+/** Writes one response to Orders. Call only while holding the script lock. */
+function recordResponse(ctx, response) {
+  const answer = key => {
+    const r = response.getResponseForItem(ctx.form.getItemById(ctx.ids[key]));
+    return r ? r.getResponse() : '';
+  };
+
+  // Match grid answers by row title, so editing the grid's rows cannot shift columns.
+  const gridRows = ctx.form.getItemById(ctx.ids.grid).asGridItem().getRows();
+  const grid = answer('grid') || [];
+  const byTitle = {};
+  const unknown = [];
+  gridRows.forEach((title, i) => {
+    const n = Number(grid[i]) || 0;
+    if (variants().indexOf(title) >= 0) byTitle[title] = n;
+    else if (n) unknown.push(title + ' × ' + n);
+  });
+  const qty = variants().map(v => byTitle[v] || 0);
+  const count = qty.reduce((a, b) => a + b, 0);
+  const notes = answer('notes');
+
+  // Order numbers come from a counter, so deleting rows never reuses a number.
+  const next = Number(ctx.props.getProperty('lastOrder') || 0) + 1;
+  ctx.props.setProperty('lastOrder', String(next));
+  const orderNo = 'HOODIE' + String(next).padStart(3, '0');
+
+  const sheet = ctx.sheet;
+  const row = sheet.getLastRow() + 1;
+  const email = String(answer('email')).trim();
+  const repeat = row > 2 && sheet.getRange(2, 4, row - 2, 1).getValues()
+    .some(r => String(r[0]).trim().toLowerCase() === email.toLowerCase());
+  const check = [
+    repeat ? 'Same email has another order' : '',
+    notes ? 'See notes' : '',
+    unknown.length ? 'Not counted (grid row not in sheet): ' + unknown.join(', ') : '',
+    count === 0 && !notes && !unknown.length ? 'No hoodies chosen' : ''
+  ].filter(Boolean).join('; ');
+
+  const head = sheetHead();
+  const values = [response.getTimestamp(), orderNo,
+    asText(answer('name')), asText(email), asText(answer('mobile'))]
+    .concat(qty, [count, asText(notes), false, false, check, asText(response.getId())]);
+  sheet.getRange(row, 1, 1, values.length).setValues([values]);
+  sheet.getRange(row, head.indexOf('Paid') + 1, 1, 2).insertCheckboxes();
+
+  return {
+    sheet: sheet, row: row, orderNo: orderNo, name: String(answer('name')).trim(),
+    email: email, count: count, notes: notes,
+    items: variants().map((v, i) => qty[i] ? v + ' × ' + qty[i] : '').filter(Boolean).concat(unknown)
+  };
+}
+
+function sendConfirmation(o) {
+  const body =
+    o.name + ' 校友您好：\n\n' +
+    '多謝訂購 Hoodie！您的訂單編號是 ' + o.orderNo + '。\n\n' +
+    '訂購數量：\n' + (o.items.length ? o.items.join('\n') : '（未有選擇）') + '\n' +
+    '合共：' + o.count + ' 件\n' +
+    (o.notes ? '備註／其他數量：' + o.notes + '\n' : '') +
+    '\n' + paymentText() + '\n\n' +
+    '如需更改訂單，請透過上述電郵或 WhatsApp 聯絡我們，並註明訂單編號 ' + o.orderNo + '。\n' +
+    '截止日期：' + CONFIG.closesText;
+  try {
+    MailApp.sendEmail(o.email,
+      (TEST_MODE ? '[TEST] ' : '') + 'Hoodie 訂購確認 ' + o.orderNo, body);
+  } catch (err) {
+    console.error('Confirmation email for ' + o.orderNo + ' not sent: ' + err);
+    const cell = o.sheet.getRange(o.row, sheetHead().indexOf('Check') + 1);
+    cell.setValue([cell.getValue(), 'Confirmation email not sent'].filter(Boolean).join('; '));
   }
 }
 
