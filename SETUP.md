@@ -45,6 +45,24 @@ Small wording changes: edit the form directly. To rebuild it, run `resetSetup`, 
 old form and spreadsheet, change `CONFIG`, and run `createOrderForm` again (the members'
 link changes).
 
+## WhatsApp orders (接龍)
+1. Copy the whole 接龍 message from WhatsApp.
+2. In the order spreadsheet, open the `WhatsApp paste` tab, click A2 and paste.
+3. In the script editor, run `importWhatsAppOrders`.
+
+Each line that starts with `•`, `-`, `*` or a number is added to `Orders` with its own
+order number. The original line is kept in **Notes / other quantities**, starting
+`WhatsApp:`. Examples it reads:
+- `Rose: M; Oatmeal, 1件` → Oatmeal M x1
+- `Leo: L； 每色一件` → one each of Oatmeal, Navy and Gunmetal in L
+- `Bob: XL 深藍 兩件` → Navy XL x2
+
+If a line has no size (M/L/XL) or no colour, it is still added with zero quantities and
+flagged in **Check**: type in the quantities by hand. A name that already has an order is
+flagged too. When the list grows, paste the whole list again and rerun: lines already
+imported are skipped. A line someone edited counts as new, so look out for the
+"Same name" flag and delete the old row.
+
 ## Running the orders
 - When money arrives, tick **Paid**.
 - Look at any row flagged in **Check**, and read **Notes / other quantities**: those are

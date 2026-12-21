@@ -168,6 +168,20 @@ function setUpSheets(ss) {
   summary.appendRow(['Total', '=SUM(B2:B' + last + ')', '=SUM(C2:C' + last + ')']);
   summary.appendRow(['Check "Notes / other quantities" in Orders for anything not counted here.']);
   summary.getRange('A1:C1').setFontWeight('bold');
+
+  whatsAppSheet(ss);
+}
+
+const WA_SHEET = 'WhatsApp paste';
+
+function whatsAppSheet(ss) {
+  let sheet = ss.getSheetByName(WA_SHEET);
+  if (!sheet) {
+    sheet = ss.insertSheet(WA_SHEET);
+    sheet.getRange('A1').setValue('Paste the WhatsApp order list below, from A2 down, ' +
+      'then run importWhatsAppOrders. Lines already imported are skipped.');
+  }
+  return sheet;
 }
 
 function columnLetter(n) {
@@ -213,6 +227,87 @@ function onOrder(e) {
       .concat(qty, [count, asText(notes), false, false, check]);
     sheet.getRange(row, 1, 1, values.length).setValues([values]);
     sheet.getRange(row, values.length - 2, 1, 2).insertCheckboxes();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+const COLOUR_WORDS = [
+  /oatmeal|燕麥/i,
+  /navy|深藍|藍/i,
+  /gunmetal|鐵灰|槍灰|灰/i
+];
+const CHINESE_NUMBERS = { '一': 1, '兩': 2, '二': 2, '三': 3 };
+
+/**
+ * Reads one line of a WhatsApp order list, such as "•  Rose: M; Oatmeal, 1件"
+ * or "•  Leo: L； 每色一件". Returns null for lines that are not list entries.
+ * qty is null when the size or colour cannot be worked out.
+ */
+function parseWhatsAppLine(line) {
+  const m = String(line).trim().match(/^(?:[•·*\-–]|\d+[.)、])\s*([^:：]+)[:：]\s*(.*)$/);
+  if (!m) return null;
+  const name = m[1].trim();
+  const rest = m[2].trim();
+
+  const sizeMatch = rest.toUpperCase().match(/(?:^|[^A-Z])(XL|L|M)(?![A-Z])/);
+  const size = sizeMatch ? sizeMatch[1] : null;
+  const colours = /每色|各色|每款|each colou?r|all colou?rs/i.test(rest)
+    ? CONFIG.colours.map((c, i) => i)
+    : COLOUR_WORDS.map((re, i) => re.test(rest) ? i : -1).filter(i => i >= 0);
+  const numMatch = rest.replace(/XL|[LM]/gi, ' ').match(/(\d+)|([一兩二三])\s*件/);
+  const each = numMatch ? Number(numMatch[1]) || CHINESE_NUMBERS[numMatch[2]] : 1;
+
+  if (!size || colours.length === 0 || !each) return { name, line: String(line).trim(), qty: null };
+  const qty = variants().map(() => 0);
+  colours.forEach(c => { qty[c * CONFIG.sizes.length + CONFIG.sizes.indexOf(size)] = each; });
+  return { name, line: String(line).trim(), qty };
+}
+
+/**
+ * Adds the orders pasted into the "WhatsApp paste" sheet to the Orders sheet.
+ * Safe to run again after pasting a longer list: lines already imported are skipped.
+ */
+function importWhatsAppOrders() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('sheetId'));
+    const paste = whatsAppSheet(ss);
+    const sheet = ss.getSheetByName('Orders');
+    const notesCol = HEAD.length + variants().length + 2;
+
+    const existing = sheet.getLastRow() > 1
+      ? sheet.getRange(2, 1, sheet.getLastRow() - 1, notesCol).getValues() : [];
+    const done = new Set(existing.map(r => String(r[notesCol - 1])));
+    const names = existing.map(r => String(r[2]).trim().toLowerCase());
+
+    const lines = paste.getLastRow() > 1
+      ? paste.getRange(2, 1, paste.getLastRow() - 1, 1).getValues()
+          .map(r => String(r[0])).join('\n').split('\n') : [];
+    let added = 0, unread = 0;
+    lines.forEach(line => {
+      const order = parseWhatsAppLine(line);
+      if (!order || done.has('WhatsApp: ' + order.line)) return;
+      done.add('WhatsApp: ' + order.line);
+
+      const qty = order.qty || variants().map(() => 0);
+      const count = qty.reduce((a, b) => a + b, 0);
+      const check = [
+        names.includes(order.name.toLowerCase()) ? 'Same name has another order' : '',
+        order.qty ? '' : 'Could not read size or colour: enter quantities by hand'
+      ].filter(Boolean).join('; ');
+      names.push(order.name.toLowerCase());
+
+      const row = sheet.getLastRow() + 1;
+      const values = [new Date(), 'HOODIE' + String(row - 1).padStart(3, '0'), asText(order.name), '', '']
+        .concat(qty, [count, asText('WhatsApp: ' + order.line), false, false, check]);
+      sheet.getRange(row, 1, 1, values.length).setValues([values]);
+      sheet.getRange(row, values.length - 2, 1, 2).insertCheckboxes();
+      added++;
+      if (!order.qty) unread++;
+    });
+    Logger.log('Added ' + added + ' WhatsApp orders. ' + unread + ' need quantities entered by hand.');
   } finally {
     lock.releaseLock();
   }
