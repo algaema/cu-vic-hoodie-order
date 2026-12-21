@@ -50,6 +50,19 @@ spreadsheet does not know is flagged in **Check** and not counted. To rebuild it
 old form and spreadsheet, change `CONFIG`, and run `createOrderForm` again (the members'
 link changes).
 
+## Updating the script while the form is live
+`resetSetup` closes the form, so the members' link stops taking orders. To update the code
+and keep the same link:
+1. Replace the code with the new `order-form.gs`. Keep `TEST_MODE` and `CONFIG` as they were. Save.
+2. Choose `upgradeExistingForm`, click **Run**, and allow the new permission (sending email).
+3. Read the log. It shows the next order number and any rows it could not match to a form
+   response.
+
+It adds the **Response ID** column, carries the order numbers on from the highest one used,
+adds the email check and the "Clear form" hint to the form, and adds the `WhatsApp paste`
+tab if it is missing. Running it again does no harm. It stops without changing anything if
+the colours or sizes in `CONFIG` no longer match the spreadsheet's columns.
+
 ## WhatsApp orders (接龍)
 1. Copy the whole 接龍 message from WhatsApp.
 2. In the order spreadsheet, open the `WhatsApp paste` tab, click A2 and paste.

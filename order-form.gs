@@ -76,6 +76,17 @@ function paymentText() {
     (TEST_MODE ? '\n以上均為示範資料和連結，暫時毋須付款或發送截圖。正式付款金額及聯絡資料將另行通知。' : '');
 }
 
+const GRID_HELP = '如選錯，可按表單底部的「清除表單／Clear form」，' +
+  '所有選擇（包括聯絡資料）會被清除，再重新填寫。';
+
+function setUpEmailItem(item) {
+  return item.setTitle('聯絡電郵（訂單確認會發送至此）')
+    .setValidation(FormApp.createTextValidation()
+      .setHelpText('請輸入有效的電郵地址')
+      .requireTextIsEmail()
+      .build());
+}
+
 function createOrderForm() {
   checkConfig();
   const props = PropertiesService.getScriptProperties();
@@ -99,11 +110,7 @@ function createOrderForm() {
     return item;
   };
   text('name', '校友姓名', true);
-  text('email', '聯絡電郵（訂單確認會發送至此）', true)
-    .setValidation(FormApp.createTextValidation()
-      .setHelpText('請輸入有效的電郵地址')
-      .requireTextIsEmail()
-      .build());
+  setUpEmailItem(text('email', '', true));
   text('mobile', '手提電話／WhatsApp', false);
 
   images.forEach((blob, i) => {
@@ -123,7 +130,7 @@ function createOrderForm() {
 
   ids.grid = form.addGridItem()
     .setTitle('請選擇所需顏色及尺碼的數量（只選想訂購的款式，其餘留空）')
-    .setHelpText('如選錯，可按表單底部的「清除表單／Clear form」，所有選擇（包括聯絡資料）會被清除，再重新填寫。')
+    .setHelpText(GRID_HELP)
     .setRows(variants())
     .setColumns(['1', '2'])
     .getId();
@@ -429,4 +436,84 @@ function resetSetup() {
   if (props.getProperty('formId')) closeOrders();
   ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
   props.deleteAllProperties();
+}
+
+/**
+ * Run once after pasting new code over a live form, instead of resetSetup, so the
+ * members' link keeps working. Safe to run more than once. See SETUP.md.
+ */
+function upgradeExistingForm() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(300000);
+  try {
+    const props = PropertiesService.getScriptProperties();
+    if (!props.getProperty('formId')) throw new Error('No form set up yet: run createOrderForm instead.');
+    const ctx = openAll();
+    if (!ctx.ids.grid || !ctx.ids.notes) {
+      throw new Error('This form was made by an older version without the colour/size grid. ' +
+        'It cannot be upgraded: use resetSetup and createOrderForm (the link will change).');
+    }
+    const sheet = ctx.sheet;
+    const head = sheetHead();
+
+    // 1. Headings: everything up to Check must already match; add Response ID.
+    const old = sheet.getRange(1, 1, 1, head.length).getValues()[0].map(String);
+    head.slice(0, -1).forEach((h, i) => {
+      if (old[i] !== h) {
+        throw new Error('Orders column ' + columnLetter(i + 1) + ' is "' + old[i] + '", expected "' + h +
+          '". The sheet does not match this code (colours or sizes changed?), so it was not upgraded.');
+      }
+    });
+    sheet.getRange(1, head.length).setValue('Response ID').setFontWeight('bold');
+
+    // 2. Fill in Response ID on earlier form orders, so addMissedOrders does not add them twice.
+    //    Matched by email and submission time (within 2 seconds).
+    const idCol = head.indexOf('Response ID') + 1;
+    const last = sheet.getLastRow();
+    const rows = last > 1 ? sheet.getRange(2, 1, last - 1, head.length).getValues() : [];
+    const unused = ctx.form.getResponses().map(r => ({
+      id: r.getId(),
+      time: r.getTimestamp().getTime(),
+      email: String((r.getResponseForItem(ctx.form.getItemById(ctx.ids.email)) || { getResponse: () => '' })
+        .getResponse()).trim().toLowerCase()
+    }));
+    const used = new Set(rows.map(r => String(r[idCol - 1])).filter(Boolean));
+    let filled = 0;
+    const unmatched = [];
+    rows.forEach((r, i) => {
+      const notes = String(r[head.indexOf('Notes / other quantities')]);
+      if (r[idCol - 1] || notes.indexOf('WhatsApp:') === 0 || !(r[0] instanceof Date)) return;
+      const email = String(r[3]).trim().toLowerCase();
+      const match = unused.find(u => !used.has(u.id) && u.email === email &&
+        Math.abs(u.time - r[0].getTime()) < 2000);
+      if (!match) { unmatched.push(r[1]); return; }
+      used.add(match.id);
+      sheet.getRange(i + 2, idCol).setValue(asText(match.id));
+      filled++;
+    });
+
+    // 3. Order counter: carry on from the highest number already used.
+    const highest = rows.reduce((max, r) => {
+      const m = String(r[1]).match(/^HOODIE(\d+)$/);
+      return m ? Math.max(max, Number(m[1])) : max;
+    }, Number(props.getProperty('lastOrder') || 0));
+    props.setProperty('lastOrder', String(highest));
+
+    // 4. Form: email check and the "Clear form" hint.
+    setUpEmailItem(ctx.form.getItemById(ctx.ids.email).asTextItem());
+    ctx.form.getItemById(ctx.ids.grid).asGridItem().setHelpText(GRID_HELP);
+
+    // 5. WhatsApp paste tab, if the sheet was made before it existed.
+    whatsAppSheet(SpreadsheetApp.openById(props.getProperty('sheetId')));
+
+    // 6. Asks for the email permission now, rather than failing inside a member's submission.
+    const quota = MailApp.getRemainingDailyQuota();
+
+    Logger.log('Upgraded. Next order number: HOODIE' + String(highest + 1).padStart(3, '0') + '. ' +
+      'Response IDs filled in: ' + filled + '. Emails left today: ' + quota + '.' +
+      (unmatched.length ? ' Not matched to a form response: ' + unmatched.join(', ') +
+        '. If addMissedOrders later adds a copy of one of these, delete the copy.' : ''));
+  } finally {
+    lock.releaseLock();
+  }
 }
