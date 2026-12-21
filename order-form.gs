@@ -1,75 +1,55 @@
 /**
- * Hoodie pre-order form for the CUHK Alumni Association (Victoria).
- * Bilingual: Traditional Chinese and English.
+ * Hoodie order registration form for CUHK alumni (Victoria).
+ * Builds the same form as the committee's Google Form
+ * (香港中文大學校友 Hoodie 訂購登記), with the changes agreed since.
  * Fill in CONFIG, then run createOrderForm() once. See SETUP.md.
  */
-// true = practice run with dummy postage and bank details. Set to false for the real form.
+// true = practice run: "[TEST]" title, placeholders allowed. Set to false for the real form.
 const TEST_MODE = true;
 
+const TBC = '［待確認］';
+
 const CONFIG = {
-  colours: ['深藍色 Navy', '淺灰色 Light grey', '深灰色 Charcoal'],
+  colours: ['燕麥色 Oatmeal', '深藍色 Navy', '鐵灰色 Gunmetal'],
   sizes: ['M', 'L', 'XL'],
-  price: 30,                      // AUD per hoodie
   // Example pictures, in the same order as colours. Upload these files to Google Drive first.
-  images: ['hoodie-navy.jpg', 'hoodie-light-grey.jpg', 'hoodie-charcoal.jpg'],
-  // Mailing fee per order, for 1 or 2 hoodies.
-  postage: [
-    { upTo: 1, fee: 0 },
-    { upTo: 2, fee: 0 }
-  ],
-  // Orders close at this time. +11:00 is Melbourne daylight time; use +10:00 from 4 April 2027.
-  closes: '2027-02-28T23:59:00+11:00',
-  closesText: '28 February 2027',
-  closesTextZh: '2027年2月28日',
-  eta: 'end of April 2027 (tentative)',
-  etaZh: '2027年4月底（暫定）',
-  bank: 'TBD account name, BSB, account number or PayID',
-  contactEmail: 'TBD@example.com',
-  // Garment measured flat, in cm.
-  sizeChart: [
-    '（衣服平放量度，厘米 garment measured flat, cm）M / L / XL',
-    '後中身長 Back length: 68 / 70 / 72',
-    '胸寬 Chest width: 58 / 60 / 62',
-    '下擺 Hem width: 45 / 47 / 49',
-    '肩寬 Shoulder: 54.5 / 56.5 / 58.5',
-    '袖長 Sleeve length: 54.5 / 56.5 / 58.5',
-    '袖肥 Upper sleeve: 22.5 / 23.5 / 24.5',
-    '袖口 Cuff: 9.5 / 10 / 10.5',
-    '領寬 Neck width: 23.5 / 24.5 / 25.5',
-    '前領深 Front neck drop: 10 / 10.5 / 11',
-    '後領深 Back neck drop: 2 / 2 / 2',
-    '帽高 Hood height: 38.5 / 39 / 39.5',
-    '帽寬 Hood width: 28.5 / 29 / 29.5'
-  ].join('\n')
+  images: ['hoodie-oatmeal.jpg', 'hoodie-navy.jpg', 'hoodie-gunmetal.jpg'],
+  // Orders close at this time. +11:00 is Melbourne daylight time.
+  closes: '2027-01-10T23:59:00+11:00',
+  closesText: '2027年1月10日',
+  // Viewing / try-on session for alumni who missed the BBQ.
+  tryOn: {
+    date: '12月26日或27日（待定）',
+    time: TBC,
+    place: TBC
+  },
+  // Payment section. Leave as TBC until the committee confirms.
+  payment: {
+    price: TBC,
+    accountName: TBC,
+    bsb: TBC,
+    accountNumber: TBC,
+    email: 'hoodie@example.com（示範）',
+    whatsapp: 'WhatsApp（示範，號碼待確認）'
+  }
 };
 
-if (TEST_MODE) {
-  CONFIG.postage.forEach(p => p.fee = 1);
-  CONFIG.bank = 'TEST ONLY 測試，請勿付款';
-}
-
-const PICKUP = '於校友活動領取（免費） Collect at an alumni event (free)';
-const MAIL = '郵寄（另收郵費） Mail it to me (extra cost)';
-
-const HEAD = ['Submitted', 'Order no', 'Name', 'Email', 'Mobile', 'Graduation year / college'];
+const HEAD = ['Submitted', 'Order no', 'Name', 'Email', 'Mobile / WhatsApp'];
 
 function variants() {
   const out = [];
-  CONFIG.colours.forEach(c => CONFIG.sizes.forEach(s => out.push(c + ' - ' + s)));
+  CONFIG.colours.forEach(c => CONFIG.sizes.forEach(s => out.push(c + '－' + s)));
   return out;
 }
 
 function checkConfig() {
-  if (TEST_MODE) CONFIG.contactEmail = Session.getEffectiveUser().getEmail();
-  const text = [CONFIG.bank, CONFIG.contactEmail, CONFIG.sizeChart].join();
-  if (text.indexOf('TBD') > -1 || CONFIG.price <= 0 || CONFIG.postage.some(p => p.fee <= 0)) {
-    throw new Error('Fill in every TBD, the price and the postage fees in CONFIG first.');
+  if (!TEST_MODE) {
+    const text = JSON.stringify([CONFIG.tryOn, CONFIG.payment]);
+    if (/待確認|待定|示範|example\.com/.test(text)) {
+      throw new Error('Fill in the try-on details and payment details in CONFIG first.');
+    }
   }
   if (new Date(CONFIG.closes) <= new Date()) throw new Error('The closing date is in the past.');
-}
-
-function postageFor(qty) {
-  return CONFIG.postage.find(p => qty <= p.upTo).fee;
 }
 
 /** Reads the pictures from Google Drive, so a missing file stops the run early. */
@@ -81,6 +61,21 @@ function loadImages() {
   });
 }
 
+function paymentText() {
+  const p = CONFIG.payment;
+  const demo = TEST_MODE ? '（示範）' : '';
+  return '付款方式：銀行轉帳' + demo + '\n' +
+    '每件售價：AUD $' + p.price + '\n' +
+    '收款戶口名稱：' + p.accountName + '\n' +
+    'BSB：' + p.bsb + '\n' +
+    'Account Number：' + p.accountNumber + '\n' +
+    '收到正式付款通知後，請轉帳並在付款備註填寫校友姓名。' +
+    '完成付款後，請將付款截圖連同姓名發送至以下其中一個聯絡方式：\n' +
+    '電郵：' + p.email + '\n' +
+    'WhatsApp：' + p.whatsapp +
+    (TEST_MODE ? '\n以上均為示範資料和連結，暫時毋須付款或發送截圖。正式付款金額及聯絡資料將另行通知。' : '');
+}
+
 function createOrderForm() {
   checkConfig();
   const props = PropertiesService.getScriptProperties();
@@ -89,91 +84,50 @@ function createOrderForm() {
   }
 
   const images = loadImages();
-  const form = FormApp.create((TEST_MODE ? '[TEST] ' : '') + '中大校友衞衣預訂 CUHK Alumni Hoodie Pre-order');
-  const postageZh = CONFIG.postage
-    .map(p => p.upTo + '件：$' + p.fee).join('；');
-  const postageEn = CONFIG.postage
-    .map(p => p.upTo + ' hoodie(s): $' + p.fee).join('; ');
+  const form = FormApp.create((TEST_MODE ? '[TEST] ' : '') + '香港中文大學校友 Hoodie 訂購登記');
   form.setDescription(
-    '香港中文大學澳洲維省校友會\n' +
-    '價錢：每件 $' + CONFIG.price + ' 澳元（每人最多兩件）\n' +
-    '截止日期：' + CONFIG.closesTextZh + '\n' +
-    '預計到貨：' + CONFIG.etaZh + '\n' +
-    '可於校友活動免費領取，或郵寄（每張訂單另收郵費，' + postageZh + '）。\n' +
-    '閣下資料只用於處理是次訂單。查詢：' + CONFIG.contactEmail + '\n\n' +
-    'CUHK Alumni Association, Victoria\n' +
-    'Price: $' + CONFIG.price + ' AUD per hoodie (maximum two per person)\n' +
-    'Orders close: ' + CONFIG.closesText + '\n' +
-    'Expected arrival: ' + CONFIG.eta + '\n' +
-    'Collect free at an alumni event, or have it mailed (extra cost per order, ' + postageEn + ').\n' +
-    'Your details are used only for this order. Questions: ' + CONFIG.contactEmail + '\n\n' +
-    '尺碼表 Size guide\n' + CONFIG.sizeChart
+    '請填寫聯絡資料及各色、尺碼的訂購數量。現有款式及顏色為示意，並非最終版本；' +
+    '提供 M、L、XL 三個尺碼，詳細尺寸表待確認。售價、付款方式及取貨安排將另行通知，' +
+    '現階段毋須付款。資料只用於本次訂購及聯絡跟進。\n' +
+    '截止日期：' + CONFIG.closesText
   );
-  form.setConfirmationMessage(
-    '多謝訂購。總金額及付款資料將電郵給您；如一小時內未收到，請查看垃圾郵件或聯絡 ' +
-    CONFIG.contactEmail + '。\n' +
-    'Thank you. Check your email for your total and payment details. ' +
-    'If it has not arrived within an hour, check spam or contact ' + CONFIG.contactEmail + '.'
-  );
-
-  images.forEach((blob, i) => {
-    form.addImageItem()
-      .setTitle(CONFIG.colours[i] + '（示意圖 Example only）')
-      .setImage(blob);
-  });
 
   const ids = {};
   const text = (key, title, required) => {
-    const item = form.addTextItem().setTitle(title).setRequired(required);
-    ids[key] = item.getId();
-    return item;
+    ids[key] = form.addTextItem().setTitle(title).setRequired(required).getId();
   };
-  text('name', '姓名 Full name', true);
-  text('email', '電郵 Email', true)
-    .setValidation(FormApp.createTextValidation()
-      .setHelpText('請輸入有效電郵 Please enter a valid email address')
-      .requireTextIsEmail().build());
-  text('mobile', '手提電話 Mobile number', true);
-  text('year', '畢業年份及書院（選填） Graduation year and college (optional)', false);
+  text('name', '校友姓名', true);
+  text('email', '聯絡電郵', true);
+  text('mobile', '手提電話／WhatsApp', false);
 
-  ids.hoodie1 = form.addListItem()
-    .setTitle('第一件：顏色及尺碼 Hoodie 1: colour and size')
-    .setChoiceValues(variants())
-    .setRequired(true)
-    .getId();
-  ids.hoodie2 = form.addListItem()
-    .setTitle('第二件（選填） Hoodie 2 (optional)')
-    .setHelpText('只訂一件請留空。Leave blank if you want only one.')
-    .setChoiceValues(variants())
-    .getId();
+  images.forEach((blob, i) => {
+    form.addImageItem()
+      .setTitle(CONFIG.colours[i] + '（示意圖）')
+      .setImage(blob);
+  });
 
-  const method = form.addMultipleChoiceItem()
-    .setTitle('領取方式 How would you like to receive your order?')
-    .setRequired(true);
-  ids.method = method.getId();
+  form.addSectionHeaderItem()
+    .setTitle('試身安排（未能出席 BBQ 的校友）')
+    .setHelpText(
+      '未能出席 BBQ 的校友，可於以下時間親身看、摸及試穿樣板，才決定尺碼及顏色：\n' +
+      '日期：' + CONFIG.tryOn.date + '\n' +
+      '時間：' + CONFIG.tryOn.time + '\n' +
+      '地點：' + CONFIG.tryOn.place
+    );
 
-  const addressPage = form.addPageBreakItem().setTitle('郵寄地址 Mailing address');
-  ids.address = form.addParagraphTextItem()
-    .setTitle('郵寄地址（只限澳洲） Mailing address (within Australia)')
-    .setRequired(true)
+  ids.grid = form.addGridItem()
+    .setTitle('請選擇所需顏色及尺碼的數量（只選想訂購的款式，其餘留空）')
+    .setRows(variants())
+    .setColumns(['1', '2'])
     .getId();
 
-  const confirmPage = form.addPageBreakItem().setTitle('付款及確認 Payment and confirmation');
-  form.addCheckboxItem()
-    .setTitle('請確認 Please confirm')
-    .setChoiceValues([
-      '本人會以銀行轉賬付款，並以電郵所示的訂單編號作參考。' +
-      '本人明白截止日期後不能更改訂單，到貨日期為暫定。\n' +
-      'I will pay by bank transfer using the order number emailed to me. ' +
-      'I understand orders cannot be changed after the closing date, ' +
-      'and the arrival date is tentative.'
-    ])
-    .setRequired(true);
+  ids.notes = form.addParagraphTextItem()
+    .setTitle('備註／其他數量')
+    .getId();
 
-  method.setChoices([
-    method.createChoice(PICKUP, confirmPage),
-    method.createChoice(MAIL, addressPage)
-  ]);
+  form.addSectionHeaderItem()
+    .setTitle('付款及確認訂單' + (TEST_MODE ? '（示範，暫勿付款）' : ''))
+    .setHelpText(paymentText());
 
   const ss = SpreadsheetApp.create('Hoodie orders');
   setUpSheets(ss);
@@ -193,10 +147,7 @@ function createOrderForm() {
 
 function setUpSheets(ss) {
   const orders = ss.getSheets()[0].setName('Orders');
-  const head = HEAD.concat(variants(), [
-    'Hoodies', 'Delivery', 'Address', 'Hoodie cost', 'Postage', 'Total AUD',
-    'Paid', 'Handed over / sent', 'Check'
-  ]);
+  const head = HEAD.concat(variants(), ['Hoodies', 'Notes / other quantities', 'Paid', 'Handed over', 'Check']);
   orders.appendRow(head);
   orders.setFrozenRows(1);
   orders.getRange(1, 1, 1, head.length).setFontWeight('bold');
@@ -215,6 +166,7 @@ function setUpSheets(ss) {
   });
   const last = variants().length + 1;
   summary.appendRow(['Total', '=SUM(B2:B' + last + ')', '=SUM(C2:C' + last + ')']);
+  summary.appendRow(['Check "Notes / other quantities" in Orders for anything not counted here.']);
   summary.getRange('A1:C1').setFontWeight('bold');
 }
 
@@ -241,12 +193,10 @@ function onOrder(e) {
       return r ? r.getResponse() : '';
     };
 
-    const picked = [answer('hoodie1'), answer('hoodie2')];
-    const qty = variants().map(v => picked.filter(x => x === v).length);
+    const grid = answer('grid') || [];
+    const qty = variants().map((v, i) => Number(grid[i]) || 0);
     const count = qty.reduce((a, b) => a + b, 0);
-    const mail = answer('method') === MAIL;
-    const cost = count * CONFIG.price;
-    const postage = mail ? postageFor(count) : 0;
+    const notes = answer('notes');
 
     const sheet = SpreadsheetApp.openById(props.getProperty('sheetId')).getSheetByName('Orders');
     const row = sheet.getLastRow() + 1;
@@ -254,62 +204,24 @@ function onOrder(e) {
     const email = String(answer('email')).toLowerCase();
     const repeat = row > 2 && sheet.getRange(2, 4, row - 2, 1).getValues()
       .some(r => String(r[0]).toLowerCase() === email);
+    const check = [
+      repeat ? 'Same email has another order' : '',
+      count === 0 && !notes ? 'No hoodies chosen' : ''
+    ].filter(Boolean).join('; ');
     const values = [e.response.getTimestamp(), orderNo]
-      .concat(['name', 'email', 'mobile', 'year'].map(k => asText(answer(k))))
-      .concat(qty, [
-        count, mail ? 'Mail' : 'Event pickup', asText(mail ? answer('address') : ''),
-        cost, postage, cost + postage, false, false,
-        repeat ? 'Same email has another order' : ''
-      ]);
+      .concat(['name', 'email', 'mobile'].map(k => asText(answer(k))))
+      .concat(qty, [count, asText(notes), false, false, check]);
     sheet.getRange(row, 1, 1, values.length).setValues([values]);
     sheet.getRange(row, values.length - 2, 1, 2).insertCheckboxes();
-
-    sendConfirmation(answer, orderNo, qty, mail, postage, cost + postage);
   } finally {
     lock.releaseLock();
   }
 }
 
-function sendConfirmation(answer, orderNo, qty, mail, postage, total) {
-  const lines = variants()
-    .map((v, i) => qty[i] ? '  ' + qty[i] + ' x ' + v : null)
-    .filter(Boolean);
-  const name = answer('name');
-  const list = lines.join('\n');
-  const zh = name + '：\n\n' +
-      '我們已收到您的訂單 ' + orderNo + '：\n' + list + '\n\n' +
-      (mail ? '郵寄地址：\n' + answer('address') + '\n郵費：$' + postage + '\n'
-            : '領取方式：校友活動領取（詳情將另行電郵通知）\n') +
-      '總金額：$' + total + ' 澳元\n\n' +
-      '請於 ' + CONFIG.closesTextZh + ' 或之前轉賬至：\n' + CONFIG.bank + '\n' +
-      '付款參考編號：' + orderNo + '\n\n' +
-      '收到款項後訂單方作實。預計到貨：' + CONFIG.etaZh + '。\n' +
-      '查詢：' + CONFIG.contactEmail;
-  const en = 'Dear ' + name + ',\n\n' +
-      'We have received your order ' + orderNo + ':\n' + list + '\n\n' +
-      (mail ? 'Mailed to:\n' + answer('address') + '\nPostage: $' + postage + '\n'
-            : 'Collection: at an alumni event (we will email you the details).\n') +
-      'Total: $' + total + ' AUD\n\n' +
-      'Please pay by ' + CONFIG.closesText + ' to:\n' + CONFIG.bank + '\n' +
-      'Payment reference: ' + orderNo + '\n\n' +
-      'Your order is confirmed once payment is received. Expected arrival: ' + CONFIG.eta + '.\n' +
-      'Questions: ' + CONFIG.contactEmail;
-  const body = zh + '\n\n----------\n\n' + en;
-
-  MailApp.sendEmail({
-    to: answer('email'),
-    replyTo: CONFIG.contactEmail,
-    name: '中大校友會 CUHK Alumni Association',
-    subject: (TEST_MODE ? '[TEST] ' : '') + '衞衣訂單 Hoodie order ' + orderNo,
-    body: body
-  });
-}
-
 function closeOrders() {
   const id = PropertiesService.getScriptProperties().getProperty('formId');
   FormApp.openById(id)
-    .setCustomClosedFormMessage('衞衣訂購已截止。查詢：' + CONFIG.contactEmail + '\n' +
-      'Hoodie orders have closed. Contact ' + CONFIG.contactEmail + '.')
+    .setCustomClosedFormMessage('Hoodie 訂購登記已於 ' + CONFIG.closesText + ' 截止。多謝支持！')
     .setAcceptingResponses(false);
 }
 
