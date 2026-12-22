@@ -77,12 +77,13 @@ function tryOnText() {
 }
 
 const SIZE_TITLE = '尺寸表';
-// Supplier's chart. Garment measured flat, in cm. Values are M / L / XL.
+// Supplier's chart. Garment measured flat, in cm, except 胸圍 (doubled to the
+// full chest circumference). Values are M / L / XL.
 const SIZE_TEXT = [
-  '單位：厘米（衣服平放量度）',
+  '單位：厘米（衣服平放量度；胸圍為一圈）',
   '尺碼：M／L／XL',
   '後中身長：68／70／72',
-  '胸圍：58／60／62',
+  '胸圍：116／120／124',
   '下擺：45／47／49',
   '肩寬：54.5／56.5／58.5',
   '領寬：23.5／24.5／25.5',
