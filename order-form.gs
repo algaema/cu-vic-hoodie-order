@@ -15,6 +15,8 @@ const CONFIG = {
   // Orders close at this time. +11:00 is Melbourne daylight time.
   closes: '2027-01-10T23:59:00+11:00',
   closesText: '2027年1月10日',
+  // Expected arrival in Melbourne, shown on the form and in the confirmation email.
+  arrivalText: '大約2027年3月30日前後',
   // Viewing / try-on session for alumni who missed the BBQ.
   tryOn: {
     date: '26-27/12',
@@ -54,8 +56,13 @@ function loadImages() {
 function description() {
   return '請填寫聯絡資料及各色、尺碼的訂購數量。現有款式及顏色為示意，並非最終版本；' +
     '提供 M、L、XL 三個尺碼，詳細尺寸表待確認。售價及付款方式將另行通知，' +
-    '現階段毋須付款。資料只用於本次訂購及聯絡跟進。\n' +
-    '截止日期：' + CONFIG.closesText;
+    '現階段毋須付款。資料只用於本次訂購及聯絡跟進。\n\n' +
+    datesText();
+}
+
+function datesText() {
+  return '截單日期：\n' + CONFIG.closesText + '\n\n' +
+    '貨到墨爾本日期：\n' + CONFIG.arrivalText;
 }
 
 const TRY_ON_TITLE = '試身安排（未有出席 BBQ 的校友）';
@@ -314,8 +321,8 @@ function sendConfirmation(o) {
     (o.notes ? '備註／其他數量：' + o.notes + '\n' : '') +
     '\n' + DELIVERY_TITLE + '：\n' + DELIVERY_TEXT + '\n\n' +
     '售價及付款方式將另行通知，現階段毋須付款。付款時請在付款備註填寫訂單編號 ' + o.orderNo + ' 及姓名。\n\n' +
-    '如需更改訂單，請直接回覆此電郵，並註明訂單編號 ' + o.orderNo + '。\n' +
-    '截止日期：' + CONFIG.closesText;
+    '如需更改訂單，請直接回覆此電郵，並註明訂單編號 ' + o.orderNo + '。\n\n' +
+    datesText();
   try {
     MailApp.sendEmail(o.email,
       (TEST_MODE ? '[TEST] ' : '') + 'Hoodie 訂購確認 ' + o.orderNo, body);
@@ -412,7 +419,8 @@ function importWhatsAppOrders() {
 function closeOrders() {
   const id = PropertiesService.getScriptProperties().getProperty('formId');
   FormApp.openById(id)
-    .setCustomClosedFormMessage('Hoodie 訂購登記已於 ' + CONFIG.closesText + ' 截止。多謝支持！')
+    .setCustomClosedFormMessage('Hoodie 訂購登記已於 ' + CONFIG.closesText + ' 截單。' +
+      '貨到墨爾本日期：' + CONFIG.arrivalText + '。多謝支持！')
     .setAcceptingResponses(false);
 }
 
