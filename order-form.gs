@@ -55,7 +55,7 @@ function loadImages() {
 
 function description() {
   return '請填寫聯絡資料及各色、尺碼的訂購數量。現有款式及顏色為示意，並非最終版本；' +
-    '提供 M、L、XL 三個尺碼，詳細尺寸表待確認。售價及付款方式將另行通知，' +
+    '提供 M、L、XL 三個尺碼，尺寸表見下文。售價及付款方式將另行通知，' +
     '現階段毋須付款。資料只用於本次訂購及聯絡跟進。\n\n' +
     datesText();
 }
@@ -75,6 +75,25 @@ function tryOnText() {
     '地點：' + t.place + '\n\n' +
     '或 text 至：\n' + t.contact + ' 約';
 }
+
+const SIZE_TITLE = '尺寸表';
+// Supplier's chart. Garment measured flat, in cm. Values are M / L / XL.
+const SIZE_TEXT = [
+  '單位：厘米（衣服平放量度）',
+  '尺碼：M／L／XL',
+  '後中身長：68／70／72',
+  '胸圍：58／60／62',
+  '下擺：45／47／49',
+  '肩寬：54.5／56.5／58.5',
+  '領寬：23.5／24.5／25.5',
+  '前領深：10／10.5／11',
+  '後領深：2／2／2',
+  '袖長：54.5／56.5／58.5',
+  '袖肥：22.5／23.5／24.5',
+  '袖口：9.5／10／10.5',
+  '帽高：38.5／39／39.5',
+  '帽寬：28.5／29／29.5'
+].join('\n');
 
 const DELIVERY_TITLE = '取送方式';
 const DELIVERY_TEXT = '推薦在校友會活動自取；\n' +
@@ -120,6 +139,7 @@ function createOrderForm() {
   });
 
   form.addSectionHeaderItem().setTitle(TRY_ON_TITLE).setHelpText(tryOnText());
+  form.addSectionHeaderItem().setTitle(SIZE_TITLE).setHelpText(SIZE_TEXT);
 
   ids.grid = form.addGridItem()
     .setTitle('請選擇所需顏色及尺碼的數量（只選想訂購的款式，其餘留空）')
@@ -493,15 +513,15 @@ function upgradeExistingForm() {
     }, Number(props.getProperty('lastOrder') || 0));
     props.setProperty('lastOrder', String(highest));
 
-    // 4. Form: email check, "Clear form" hint, description, try-on details, delivery
-    //    section and notes hint; remove the payment section.
+    // 4. Form: email check, "Clear form" hint, description, try-on details, size chart,
+    //    delivery section and notes hint; remove the payment section.
     const form = ctx.form;
     setUpEmailItem(form.getItemById(ctx.ids.email).asTextItem());
     form.getItemById(ctx.ids.grid).asGridItem().setHelpText(GRID_HELP);
     form.setDescription(description());
     const notesItem = form.getItemById(ctx.ids.notes);
     notesItem.asParagraphTextItem().setHelpText(NOTES_HELP);
-    let hasDelivery = false;
+    let hasDelivery = false, hasSize = false;
     form.getItems(FormApp.ItemType.SECTION_HEADER).forEach(item => {
       const title = item.getTitle();
       if (title.indexOf('試身安排') === 0) {
@@ -510,11 +530,18 @@ function upgradeExistingForm() {
       else if (title === DELIVERY_TITLE) {
         item.asSectionHeaderItem().setHelpText(DELIVERY_TEXT);
         hasDelivery = true;
+      } else if (title === SIZE_TITLE) {
+        item.asSectionHeaderItem().setHelpText(SIZE_TEXT);
+        hasSize = true;
       }
     });
     if (!hasDelivery) {
       const delivery = form.addSectionHeaderItem().setTitle(DELIVERY_TITLE).setHelpText(DELIVERY_TEXT);
       form.moveItem(delivery.getIndex(), notesItem.getIndex());
+    }
+    if (!hasSize) {
+      const size = form.addSectionHeaderItem().setTitle(SIZE_TITLE).setHelpText(SIZE_TEXT);
+      form.moveItem(size.getIndex(), form.getItemById(ctx.ids.grid).getIndex());
     }
 
     // 5. WhatsApp paste tab, if the sheet was made before it existed.

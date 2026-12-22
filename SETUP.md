@@ -28,7 +28,8 @@ All three are in `images/`.
 6. Check:
    - The three pictures show, each under the right colour.
    - The try-on notice (26-27/12, 12 - 4 pm, 22 Wares Avenue, Preston, or text 0433 66 28 00)
-     shows before the grid, and 取送方式 shows just before 備註／其他數量.
+     and then 尺寸表 (M/L/XL, in cm) show before the grid, and 取送方式 shows just before
+     備註／其他數量.
    - There are no payment or bank details anywhere on the form.
    - Typing an address without "@" in 聯絡電郵 is refused.
    - `Orders` has HOODIE001 to 003. Orders 2 and 3 are flagged "Same email", and order 3
@@ -61,7 +62,7 @@ and keep the same link:
    response.
 
 It adds the **Response ID** column, carries the order numbers on from the highest one used,
-updates the form (email check, "Clear form" hint, description, try-on details, 取送方式
+updates the form (email check, "Clear form" hint, description, try-on details, 尺寸表, 取送方式
 section and Aus Post hint on 備註, and removes the payment section), and adds the `WhatsApp paste`
 tab if it is missing. Running it again does no harm. It stops without changing anything if
 the colours or sizes in `CONFIG` no longer match the spreadsheet's columns.
