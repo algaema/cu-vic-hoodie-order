@@ -58,11 +58,11 @@ function description() {
     '截止日期：' + CONFIG.closesText;
 }
 
-const TRY_ON_TITLE = '試身安排（未能出席 BBQ 的校友）';
+const TRY_ON_TITLE = '試身安排（未有出席 BBQ 的校友）';
 
 function tryOnText() {
   const t = CONFIG.tryOn;
-  return '未能出席 BBQ 的校友，可於以下時間親身看、摸及試穿樣板，才決定尺碼及顏色：\n' +
+  return '未有出席 BBQ 的校友，可於以下時間親身看、摸及試穿樣板，才決定尺碼及顏色：\n' +
     '日期：' + t.date + '\n' +
     '時間：' + t.time + '\n' +
     '地點：' + t.place + '\n\n' +
@@ -496,8 +496,9 @@ function upgradeExistingForm() {
     let hasDelivery = false;
     form.getItems(FormApp.ItemType.SECTION_HEADER).forEach(item => {
       const title = item.getTitle();
-      if (title.indexOf('試身安排') === 0) item.asSectionHeaderItem().setHelpText(tryOnText());
-      else if (title.indexOf('付款及確認訂單') === 0) form.deleteItem(item);
+      if (title.indexOf('試身安排') === 0) {
+        item.asSectionHeaderItem().setTitle(TRY_ON_TITLE).setHelpText(tryOnText());
+      } else if (title.indexOf('付款及確認訂單') === 0) form.deleteItem(item);
       else if (title === DELIVERY_TITLE) {
         item.asSectionHeaderItem().setHelpText(DELIVERY_TEXT);
         hasDelivery = true;
