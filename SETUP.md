@@ -62,7 +62,7 @@ and keep the same link:
    response.
 
 It adds the **Response ID** column, carries the order numbers on from the highest one used,
-updates the form (email check, "Clear form" hint, description, try-on details, 尺寸表, 取送方式
+updates the form (email check, "Clear selection" hint, description, try-on details, 尺寸表, 取送方式
 section and Aus Post hint on 備註, and removes the payment section), and adds the `WhatsApp paste`
 tab if it is missing. Running it again does no harm. It stops without changing anything if
 the colours or sizes in `CONFIG` no longer match the spreadsheet's columns.

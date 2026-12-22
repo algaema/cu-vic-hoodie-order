@@ -101,8 +101,7 @@ const DELIVERY_TEXT = '推薦在校友會活動自取；\n' +
   '可選 Aus Post 郵寄，郵費自付，請在下單時備註。';
 const NOTES_HELP = '如需 Aus Post 郵寄，請在此註明並填寫郵寄地址。';
 
-const GRID_HELP = '如選錯，可按表單底部的「清除表單／Clear form」，' +
-  '所有選擇（包括聯絡資料）會被清除，再重新填寫。';
+const GRID_HELP = '如選錯，可按此題下方的「Clear selection」，清除此題的選擇後再重新選擇。';
 
 function setUpEmailItem(item) {
   return item.setTitle('聯絡電郵（訂單確認會發送至此）')
@@ -514,7 +513,7 @@ function upgradeExistingForm() {
     }, Number(props.getProperty('lastOrder') || 0));
     props.setProperty('lastOrder', String(highest));
 
-    // 4. Form: email check, "Clear form" hint, description, try-on details, size chart,
+    // 4. Form: email check, "Clear selection" hint, description, try-on details, size chart,
     //    delivery section and notes hint; remove the payment section.
     const form = ctx.form;
     setUpEmailItem(form.getItemById(ctx.ids.email).asTextItem());
