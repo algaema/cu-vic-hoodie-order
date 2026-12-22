@@ -7,8 +7,6 @@
 // true = practice run: "[TEST]" title, placeholders allowed. Set to false for the real form.
 const TEST_MODE = true;
 
-const TBC = '［待確認］';
-
 const CONFIG = {
   colours: ['燕麥色 Oatmeal', '深藍色 Navy', '鐵灰色 Gunmetal'],
   sizes: ['M', 'L', 'XL'],
@@ -19,18 +17,10 @@ const CONFIG = {
   closesText: '2027年1月10日',
   // Viewing / try-on session for alumni who missed the BBQ.
   tryOn: {
-    date: '12月26日或27日（待定）',
-    time: TBC,
-    place: TBC
-  },
-  // Payment section. Leave as TBC until the committee confirms.
-  payment: {
-    price: TBC,
-    accountName: TBC,
-    bsb: TBC,
-    accountNumber: TBC,
-    email: 'hoodie@example.com（示範）',
-    whatsapp: 'WhatsApp（示範，號碼待確認）'
+    date: '26-27/12',
+    time: '12 - 4 pm',
+    place: '22 Wares Avenue, Preston',
+    contact: '0433 66 28 00'
   }
 };
 
@@ -44,9 +34,9 @@ function variants() {
 
 function checkConfig() {
   if (!TEST_MODE) {
-    const text = JSON.stringify([CONFIG.tryOn, CONFIG.payment]);
+    const text = JSON.stringify(CONFIG.tryOn);
     if (/待確認|待定|示範|example\.com/.test(text)) {
-      throw new Error('Fill in the try-on details and payment details in CONFIG first.');
+      throw new Error('Fill in the try-on details in CONFIG first.');
     }
   }
   if (new Date(CONFIG.closes) <= new Date()) throw new Error('The closing date is in the past.');
@@ -61,20 +51,28 @@ function loadImages() {
   });
 }
 
-function paymentText() {
-  const p = CONFIG.payment;
-  const demo = TEST_MODE ? '（示範）' : '';
-  return '付款方式：銀行轉帳' + demo + '\n' +
-    '每件售價：AUD $' + p.price + '\n' +
-    '收款戶口名稱：' + p.accountName + '\n' +
-    'BSB：' + p.bsb + '\n' +
-    'Account Number：' + p.accountNumber + '\n' +
-    '收到正式付款通知後，請轉帳，並在付款備註填寫訂單編號（見確認電郵）及校友姓名。' +
-    '完成付款後，請將付款截圖連同姓名發送至以下其中一個聯絡方式：\n' +
-    '電郵：' + p.email + '\n' +
-    'WhatsApp：' + p.whatsapp +
-    (TEST_MODE ? '\n以上均為示範資料和連結，暫時毋須付款或發送截圖。正式付款金額及聯絡資料將另行通知。' : '');
+function description() {
+  return '請填寫聯絡資料及各色、尺碼的訂購數量。現有款式及顏色為示意，並非最終版本；' +
+    '提供 M、L、XL 三個尺碼，詳細尺寸表待確認。售價及付款方式將另行通知，' +
+    '現階段毋須付款。資料只用於本次訂購及聯絡跟進。\n' +
+    '截止日期：' + CONFIG.closesText;
 }
+
+const TRY_ON_TITLE = '試身安排（未能出席 BBQ 的校友）';
+
+function tryOnText() {
+  const t = CONFIG.tryOn;
+  return '未能出席 BBQ 的校友，可於以下時間親身看、摸及試穿樣板，才決定尺碼及顏色：\n' +
+    '日期：' + t.date + '\n' +
+    '時間：' + t.time + '\n' +
+    '地點：' + t.place + '\n\n' +
+    '或 text 至：\n' + t.contact + ' 約';
+}
+
+const DELIVERY_TITLE = '取送方式';
+const DELIVERY_TEXT = '推薦在校友會活動自取；\n' +
+  '可選 Aus Post 郵寄，郵費自付，請在下單時備註。';
+const NOTES_HELP = '如需 Aus Post 郵寄，請在此註明並填寫郵寄地址。';
 
 const GRID_HELP = '如選錯，可按表單底部的「清除表單／Clear form」，' +
   '所有選擇（包括聯絡資料）會被清除，再重新填寫。';
@@ -96,12 +94,7 @@ function createOrderForm() {
 
   const images = loadImages();
   const form = FormApp.create((TEST_MODE ? '[TEST] ' : '') + '香港中文大學校友 Hoodie 訂購登記');
-  form.setDescription(
-    '請填寫聯絡資料及各色、尺碼的訂購數量。現有款式及顏色為示意，並非最終版本；' +
-    '提供 M、L、XL 三個尺碼，詳細尺寸表待確認。售價、付款方式及取貨安排將另行通知，' +
-    '現階段毋須付款。資料只用於本次訂購及聯絡跟進。\n' +
-    '截止日期：' + CONFIG.closesText
-  );
+  form.setDescription(description());
 
   const ids = {};
   const text = (key, title, required) => {
@@ -119,14 +112,7 @@ function createOrderForm() {
       .setImage(blob);
   });
 
-  form.addSectionHeaderItem()
-    .setTitle('試身安排（未能出席 BBQ 的校友）')
-    .setHelpText(
-      '未能出席 BBQ 的校友，可於以下時間親身看、摸及試穿樣板，才決定尺碼及顏色：\n' +
-      '日期：' + CONFIG.tryOn.date + '\n' +
-      '時間：' + CONFIG.tryOn.time + '\n' +
-      '地點：' + CONFIG.tryOn.place
-    );
+  form.addSectionHeaderItem().setTitle(TRY_ON_TITLE).setHelpText(tryOnText());
 
   ids.grid = form.addGridItem()
     .setTitle('請選擇所需顏色及尺碼的數量（只選想訂購的款式，其餘留空）')
@@ -135,13 +121,12 @@ function createOrderForm() {
     .setColumns(['1', '2'])
     .getId();
 
+  form.addSectionHeaderItem().setTitle(DELIVERY_TITLE).setHelpText(DELIVERY_TEXT);
+
   ids.notes = form.addParagraphTextItem()
     .setTitle('備註／其他數量')
+    .setHelpText(NOTES_HELP)
     .getId();
-
-  form.addSectionHeaderItem()
-    .setTitle('付款及確認訂單' + (TEST_MODE ? '（示範，暫勿付款）' : ''))
-    .setHelpText(paymentText());
 
   const ss = SpreadsheetApp.create('Hoodie orders');
   setUpSheets(ss);
@@ -327,8 +312,9 @@ function sendConfirmation(o) {
     '訂購數量：\n' + (o.items.length ? o.items.join('\n') : '（未有選擇）') + '\n' +
     '合共：' + o.count + ' 件\n' +
     (o.notes ? '備註／其他數量：' + o.notes + '\n' : '') +
-    '\n' + paymentText() + '\n\n' +
-    '如需更改訂單，請透過上述電郵或 WhatsApp 聯絡我們，並註明訂單編號 ' + o.orderNo + '。\n' +
+    '\n' + DELIVERY_TITLE + '：\n' + DELIVERY_TEXT + '\n\n' +
+    '售價及付款方式將另行通知，現階段毋須付款。付款時請在付款備註填寫訂單編號 ' + o.orderNo + ' 及姓名。\n\n' +
+    '如需更改訂單，請直接回覆此電郵，並註明訂單編號 ' + o.orderNo + '。\n' +
     '截止日期：' + CONFIG.closesText;
   try {
     MailApp.sendEmail(o.email,
@@ -449,7 +435,7 @@ function upgradeExistingForm() {
     const props = PropertiesService.getScriptProperties();
     if (!props.getProperty('formId')) throw new Error('No form set up yet: run createOrderForm instead.');
     const ctx = openAll();
-    if (!ctx.ids.grid || !ctx.ids.notes) {
+    if (!ctx.ids.grid || !ctx.ids.notes || !ctx.ids.email) {
       throw new Error('This form was made by an older version without the colour/size grid. ' +
         'It cannot be upgraded: use resetSetup and createOrderForm (the link will change).');
     }
@@ -499,9 +485,28 @@ function upgradeExistingForm() {
     }, Number(props.getProperty('lastOrder') || 0));
     props.setProperty('lastOrder', String(highest));
 
-    // 4. Form: email check and the "Clear form" hint.
-    setUpEmailItem(ctx.form.getItemById(ctx.ids.email).asTextItem());
-    ctx.form.getItemById(ctx.ids.grid).asGridItem().setHelpText(GRID_HELP);
+    // 4. Form: email check, "Clear form" hint, description, try-on details, delivery
+    //    section and notes hint; remove the payment section.
+    const form = ctx.form;
+    setUpEmailItem(form.getItemById(ctx.ids.email).asTextItem());
+    form.getItemById(ctx.ids.grid).asGridItem().setHelpText(GRID_HELP);
+    form.setDescription(description());
+    const notesItem = form.getItemById(ctx.ids.notes);
+    notesItem.asParagraphTextItem().setHelpText(NOTES_HELP);
+    let hasDelivery = false;
+    form.getItems(FormApp.ItemType.SECTION_HEADER).forEach(item => {
+      const title = item.getTitle();
+      if (title.indexOf('試身安排') === 0) item.asSectionHeaderItem().setHelpText(tryOnText());
+      else if (title.indexOf('付款及確認訂單') === 0) form.deleteItem(item);
+      else if (title === DELIVERY_TITLE) {
+        item.asSectionHeaderItem().setHelpText(DELIVERY_TEXT);
+        hasDelivery = true;
+      }
+    });
+    if (!hasDelivery) {
+      const delivery = form.addSectionHeaderItem().setTitle(DELIVERY_TITLE).setHelpText(DELIVERY_TEXT);
+      form.moveItem(delivery.getIndex(), notesItem.getIndex());
+    }
 
     // 5. WhatsApp paste tab, if the sheet was made before it existed.
     whatsAppSheet(SpreadsheetApp.openById(props.getProperty('sheetId')));
