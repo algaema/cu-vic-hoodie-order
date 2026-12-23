@@ -175,7 +175,7 @@ function createOrderForm() {
     .getId();
 
   form.addSectionHeaderItem()
-    .setTitle(PAYMENT_TITLE + (TEST_MODE ? '（測試，請勿付款）' : ''))
+    .setTitle(PAYMENT_TITLE)
     .setHelpText(paymentText());
 
   const ss = SpreadsheetApp.create('Hoodie orders');
@@ -555,7 +555,7 @@ function upgradeExistingForm() {
         form.deleteItem(item);  // old demo payment section
       } else if (title.indexOf(PAYMENT_TITLE) === 0) {
         item.asSectionHeaderItem()
-          .setTitle(PAYMENT_TITLE + (TEST_MODE ? '（測試，請勿付款）' : ''))
+          .setTitle(PAYMENT_TITLE)
           .setHelpText(paymentText());
         hasPayment = true;
       } else if (title === DELIVERY_TITLE) {
@@ -572,7 +572,7 @@ function upgradeExistingForm() {
     }
     if (!hasPayment) {
       form.addSectionHeaderItem()
-        .setTitle(PAYMENT_TITLE + (TEST_MODE ? '（測試，請勿付款）' : ''))
+        .setTitle(PAYMENT_TITLE)
         .setHelpText(paymentText());
     }
     if (!hasSize) {

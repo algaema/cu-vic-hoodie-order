@@ -32,7 +32,6 @@ All three are in `images/`.
      備註／其他數量.
    - 付款資料 is last, with the price (AUD $30) and the association's bank account
      (BSB 033-385, Account 988 275). Each confirmation email shows the amount due.
-     In test mode its title says 測試，請勿付款.
    - Typing an address without "@" in 聯絡電郵 is refused.
    - `Orders` has HOODIE001 to 003. Orders 2 and 3 are flagged "Same email", and order 3
      is also flagged "See notes".
