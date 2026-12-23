@@ -31,13 +31,45 @@ All three are in `images/`.
      and then 尺寸表 (M/L/XL, in cm) show before the grid, and 取送方式 shows just before
      備註／其他數量.
    - 付款資料 is last, with the price (AUD $30) and the association's bank account
-     (BSB 033-385, Account 988 275). Each confirmation email shows the amount due.
+     (BSB 033-385, Account 988 275).
    - Typing an address without "@" in 聯絡電郵 is refused.
    - `Orders` has HOODIE001 to 003. Orders 2 and 3 are flagged "Same email", and order 3
      is also flagged "See notes".
-   - You got three "[TEST] Hoodie 訂購確認" emails, each with its order number and quantities.
    - `Supplier summary`: Ordered total is 4, Paid is 0. Tick **Paid** on order 2: Paid is 3.
-7. Run `closeOrders`, reload the members' link and check that it shows the closed notice.
+7. Check the confirmation emails: see **Email test** below.
+8. Run `closeOrders`, reload the members' link and check that it shows the closed notice.
+
+### Email test
+`TEST_MODE = true` still sends the emails; only the subject starts with `[TEST]`. They are
+sent from the Google account that runs the script, and replies go back to it.
+
+1. In the inbox you used in step 5, find three emails titled
+   `[TEST] Hoodie 訂購確認 HOODIE001` to `003`. If they are missing, look in Spam, then in
+   **Executions** for an error, and in `Orders` for "Confirmation email not sent" in **Check**.
+2. Each email should show:
+
+| Email | 訂購數量 | 合共 | 應付金額 |
+|---|---|---|---|
+| HOODIE001 | 深藍色 Navy－M × 1 | 1 件 | AUD $30 |
+| HOODIE002 | 燕麥色 Oatmeal－XL × 2, 鐵灰色 Gunmetal－L × 1 | 3 件 | AUD $90 |
+| HOODIE003 | （未有選擇）, and 備註／其他數量：試身後再決定 | 0 件 | AUD $0（未計備註中的數量） |
+
+3. In every email, check:
+   - 取送方式 (自取 recommended, Aus Post at own cost).
+   - 付款資料: AUD $30 each, CUHK Alumni Association of Australia - Victoria,
+     BSB 033-385, Account 988 275.
+   - The payment note asks for **that email's own** order number, e.g.
+     "請在付款備註填寫訂單編號 HOODIE002 及姓名".
+   - 截單日期 2027年1月10日 and 貨到墨爾本日期 大約2027年3月30日前後 at the end.
+4. Reply to one of the emails and check that the reply arrives in the association's inbox
+   (members are told to reply to change an order).
+5. Test recovering a lost order: in `Orders`, delete the HOODIE001 row. Run
+   `addMissedOrders`. The log says "Added 1 missed order(s): HOODIE004", `Orders` has a
+   new HOODIE004 row for Navy M, and a new `[TEST] Hoodie 訂購確認 HOODIE004` email arrives.
+   (The number is new because numbers are never reused.)
+
+To send to more than one inbox, submit again using a second email address: that order is
+not flagged "Same email".
 
 If something fails, open **Executions** (left menu) and copy the error message.
 
