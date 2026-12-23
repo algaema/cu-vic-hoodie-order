@@ -26,6 +26,7 @@ const CONFIG = {
   },
   // Bank account for payment by transfer.
   payment: {
+    price: 30,  // AUD per hoodie
     accountName: 'CUHK Alumni Association of Australia - Victoria',
     bsb: '033-385',
     account: '988 275'
@@ -61,8 +62,8 @@ function loadImages() {
 
 function description() {
   return '請填寫聯絡資料及各色、尺碼的訂購數量。現有款式及顏色為示意，並非最終版本；' +
-    '提供 M、L、XL 三個尺碼，尺寸表見下文。售價將另行通知，屆時以銀行轉帳付款' +
-    '（戶口資料見下文），現階段毋須付款。資料只用於本次訂購及聯絡跟進。\n\n' +
+    '提供 M、L、XL 三個尺碼，尺寸表見下文。每件售價 AUD $' + CONFIG.payment.price +
+    '，以銀行轉帳付款（戶口資料見下文）。資料只用於本次訂購及聯絡跟進。\n\n' +
     datesText();
 }
 
@@ -111,11 +112,12 @@ const PAYMENT_TITLE = '付款資料';
 
 function paymentText() {
   const p = CONFIG.payment;
-  return '戶口號碼：\n' +
+  return '每件售價：AUD $' + p.price + '\n\n' +
+    '戶口號碼：\n' +
     p.accountName + '\n' +
     'BSB ' + p.bsb + '\n' +
     'Account: ' + p.account + '\n\n' +
-    '售價將另行通知，收到通知後才需付款。轉帳時請在付款備註填寫訂單編號（見確認電郵）及姓名。';
+    '轉帳時請在付款備註填寫訂單編號（見確認電郵）及姓名。如選 Aus Post 郵寄，郵費另計。';
 }
 
 const GRID_HELP = '如選錯，可按此題下方的「Clear selection」，清除此題的選擇後再重新選擇。';
@@ -359,6 +361,8 @@ function sendConfirmation(o) {
     '多謝訂購 Hoodie！您的訂單編號是 ' + o.orderNo + '。\n\n' +
     '訂購數量：\n' + (o.items.length ? o.items.join('\n') : '（未有選擇）') + '\n' +
     '合共：' + o.count + ' 件\n' +
+    '應付金額：AUD $' + o.count * CONFIG.payment.price +
+    (o.notes ? '（未計備註中的數量）' : '') + '\n' +
     (o.notes ? '備註／其他數量：' + o.notes + '\n' : '') +
     '\n' + DELIVERY_TITLE + '：\n' + DELIVERY_TEXT + '\n\n' +
     PAYMENT_TITLE + '：\n' + paymentText().replace('（見確認電郵）', ' ' + o.orderNo + ' ') + '\n\n' +
