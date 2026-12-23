@@ -30,7 +30,8 @@ All three are in `images/`.
    - The try-on notice (26-27/12, 12 - 4 pm, 22 Wares Avenue, Preston, or text 0433 66 28 00)
      and then 尺寸表 (M/L/XL, in cm) show before the grid, and 取送方式 shows just before
      備註／其他數量.
-   - There are no payment or bank details anywhere on the form.
+   - 付款資料 is last, with the association's bank account (BSB 033-385, Account 988 275).
+     In test mode its title says 測試，請勿付款.
    - Typing an address without "@" in 聯絡電郵 is refused.
    - `Orders` has HOODIE001 to 003. Orders 2 and 3 are flagged "Same email", and order 3
      is also flagged "See notes".
@@ -43,7 +44,7 @@ If something fails, open **Executions** (left menu) and copy the error message.
 ## Go live
 1. Run `resetSetup`. Delete the test form and spreadsheet in Google Drive.
 2. Set `TEST_MODE = false` and check `CONFIG.tryOn` (date, time, place, contact number). Save.
-   The form has no payment details: price and payment are announced separately.
+   The price is not on the form: it is announced separately. Bank details are in `CONFIG.payment`.
 3. Run `createOrderForm`, publish, and share the members' link.
 
 ## Changing something
@@ -63,7 +64,7 @@ and keep the same link:
 
 It adds the **Response ID** column, carries the order numbers on from the highest one used,
 updates the form (email check, "Clear selection" hint, description, try-on details, 尺寸表, 取送方式
-section and Aus Post hint on 備註, and removes the payment section), and adds the `WhatsApp paste`
+section, Aus Post hint on 備註, and the 付款資料 bank details in place of the old demo payment section), and adds the `WhatsApp paste`
 tab if it is missing. Running it again does no harm. It stops without changing anything if
 the colours or sizes in `CONFIG` no longer match the spreadsheet's columns.
 

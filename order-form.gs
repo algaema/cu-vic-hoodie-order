@@ -23,6 +23,12 @@ const CONFIG = {
     time: '12 - 4 pm',
     place: '22 Wares Avenue, Preston',
     contact: '0433 66 28 00'
+  },
+  // Bank account for payment by transfer.
+  payment: {
+    accountName: 'CUHK Alumni Association of Australia - Victoria',
+    bsb: '033-385',
+    account: '988 275'
   }
 };
 
@@ -55,8 +61,8 @@ function loadImages() {
 
 function description() {
   return '請填寫聯絡資料及各色、尺碼的訂購數量。現有款式及顏色為示意，並非最終版本；' +
-    '提供 M、L、XL 三個尺碼，尺寸表見下文。售價及付款方式將另行通知，' +
-    '現階段毋須付款。資料只用於本次訂購及聯絡跟進。\n\n' +
+    '提供 M、L、XL 三個尺碼，尺寸表見下文。售價將另行通知，屆時以銀行轉帳付款' +
+    '（戶口資料見下文），現階段毋須付款。資料只用於本次訂購及聯絡跟進。\n\n' +
     datesText();
 }
 
@@ -100,6 +106,17 @@ const DELIVERY_TITLE = '取送方式';
 const DELIVERY_TEXT = '推薦在校友會活動自取；\n' +
   '可選 Aus Post 郵寄，郵費自付，請在下單時備註。';
 const NOTES_HELP = '如需 Aus Post 郵寄，請在此註明並填寫郵寄地址。';
+
+const PAYMENT_TITLE = '付款資料';
+
+function paymentText() {
+  const p = CONFIG.payment;
+  return '戶口號碼：\n' +
+    p.accountName + '\n' +
+    'BSB ' + p.bsb + '\n' +
+    'Account: ' + p.account + '\n\n' +
+    '售價將另行通知，收到通知後才需付款。轉帳時請在付款備註填寫訂單編號（見確認電郵）及姓名。';
+}
 
 const GRID_HELP = '如選錯，可按此題下方的「Clear selection」，清除此題的選擇後再重新選擇。';
 
@@ -154,6 +171,10 @@ function createOrderForm() {
     .setTitle('備註／其他數量')
     .setHelpText(NOTES_HELP)
     .getId();
+
+  form.addSectionHeaderItem()
+    .setTitle(PAYMENT_TITLE + (TEST_MODE ? '（測試，請勿付款）' : ''))
+    .setHelpText(paymentText());
 
   const ss = SpreadsheetApp.create('Hoodie orders');
   setUpSheets(ss);
@@ -340,7 +361,7 @@ function sendConfirmation(o) {
     '合共：' + o.count + ' 件\n' +
     (o.notes ? '備註／其他數量：' + o.notes + '\n' : '') +
     '\n' + DELIVERY_TITLE + '：\n' + DELIVERY_TEXT + '\n\n' +
-    '售價及付款方式將另行通知，現階段毋須付款。付款時請在付款備註填寫訂單編號 ' + o.orderNo + ' 及姓名。\n\n' +
+    PAYMENT_TITLE + '：\n' + paymentText().replace('（見確認電郵）', ' ' + o.orderNo + ' ') + '\n\n' +
     '如需更改訂單，請直接回覆此電郵，並註明訂單編號 ' + o.orderNo + '。\n\n' +
     datesText();
   try {
@@ -514,20 +535,26 @@ function upgradeExistingForm() {
     props.setProperty('lastOrder', String(highest));
 
     // 4. Form: email check, "Clear selection" hint, description, try-on details, size chart,
-    //    delivery section and notes hint; remove the payment section.
+    //    delivery section, notes hint and bank details (replacing the old demo payment section).
     const form = ctx.form;
     setUpEmailItem(form.getItemById(ctx.ids.email).asTextItem());
     form.getItemById(ctx.ids.grid).asGridItem().setHelpText(GRID_HELP);
     form.setDescription(description());
     const notesItem = form.getItemById(ctx.ids.notes);
     notesItem.asParagraphTextItem().setHelpText(NOTES_HELP);
-    let hasDelivery = false, hasSize = false;
+    let hasDelivery = false, hasSize = false, hasPayment = false;
     form.getItems(FormApp.ItemType.SECTION_HEADER).forEach(item => {
       const title = item.getTitle();
       if (title.indexOf('試身安排') === 0) {
         item.asSectionHeaderItem().setTitle(TRY_ON_TITLE).setHelpText(tryOnText());
-      } else if (title.indexOf('付款及確認訂單') === 0) form.deleteItem(item);
-      else if (title === DELIVERY_TITLE) {
+      } else if (title.indexOf('付款及確認訂單') === 0) {
+        form.deleteItem(item);  // old demo payment section
+      } else if (title.indexOf(PAYMENT_TITLE) === 0) {
+        item.asSectionHeaderItem()
+          .setTitle(PAYMENT_TITLE + (TEST_MODE ? '（測試，請勿付款）' : ''))
+          .setHelpText(paymentText());
+        hasPayment = true;
+      } else if (title === DELIVERY_TITLE) {
         item.asSectionHeaderItem().setHelpText(DELIVERY_TEXT);
         hasDelivery = true;
       } else if (title === SIZE_TITLE) {
@@ -538,6 +565,11 @@ function upgradeExistingForm() {
     if (!hasDelivery) {
       const delivery = form.addSectionHeaderItem().setTitle(DELIVERY_TITLE).setHelpText(DELIVERY_TEXT);
       form.moveItem(delivery.getIndex(), notesItem.getIndex());
+    }
+    if (!hasPayment) {
+      form.addSectionHeaderItem()
+        .setTitle(PAYMENT_TITLE + (TEST_MODE ? '（測試，請勿付款）' : ''))
+        .setHelpText(paymentText());
     }
     if (!hasSize) {
       const size = form.addSectionHeaderItem().setTitle(SIZE_TITLE).setHelpText(SIZE_TEXT);
