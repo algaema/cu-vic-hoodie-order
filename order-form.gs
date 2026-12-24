@@ -106,6 +106,7 @@ const SIZE_TEXT = [
 const DELIVERY_TITLE = '取送方式';
 const DELIVERY_TEXT = '推薦在校友會活動自取；\n' +
   '可選 Aus Post 郵寄，郵費自付，請在下單時備註。';
+const NOTES_TITLE = '備註';
 const NOTES_HELP = '如需 Aus Post 郵寄，請在此註明並填寫郵寄地址。';
 
 const PAYMENT_TITLE = '付款資料';
@@ -120,10 +121,25 @@ function paymentText() {
     '轉帳時請在付款備註填寫訂單編號（見確認電郵）及姓名。如選 Aus Post 郵寄，郵費另計。';
 }
 
-// Quantity choices per colour/size. Answers are read as numbers, so more can be added.
-const GRID_COLUMNS = ['1', '2', '3'];
+// One row per colour, one column per size: Google Forms allows one tick per row,
+// so a member can order at most one hoodie of each colour.
+const GRID_TITLE = '請選擇每款顏色所需的尺碼（每色最多一件，不需要的顏色留空）';
 
 const GRID_HELP = '如選錯，可按此題下方的「Clear selection」，清除此題的選擇後再重新選擇。';
+
+function addGrid(form) {
+  return form.addGridItem()
+    .setTitle(GRID_TITLE)
+    .setHelpText(GRID_HELP)
+    .setRows(CONFIG.colours)
+    .setColumns(CONFIG.sizes);
+}
+
+/** True if any colour has more than one hoodie (all sizes together). */
+function tooManyOfAColour(qty) {
+  const n = CONFIG.sizes.length;
+  return CONFIG.colours.some((c, ci) => qty.slice(ci * n, ci * n + n).reduce((a, b) => a + b, 0) > 1);
+}
 
 function setUpEmailItem(item) {
   return item.setTitle('聯絡電郵（訂單確認會發送至此）')
@@ -163,17 +179,12 @@ function createOrderForm() {
   form.addSectionHeaderItem().setTitle(TRY_ON_TITLE).setHelpText(tryOnText());
   form.addSectionHeaderItem().setTitle(SIZE_TITLE).setHelpText(SIZE_TEXT);
 
-  ids.grid = form.addGridItem()
-    .setTitle('請選擇所需顏色及尺碼的數量（只選想訂購的款式，其餘留空）')
-    .setHelpText(GRID_HELP)
-    .setRows(variants())
-    .setColumns(GRID_COLUMNS)
-    .getId();
+  ids.grid = addGrid(form).getId();
 
   form.addSectionHeaderItem().setTitle(DELIVERY_TITLE).setHelpText(DELIVERY_TEXT);
 
   ids.notes = form.addParagraphTextItem()
-    .setTitle('備註／其他數量')
+    .setTitle(NOTES_TITLE)
     .setHelpText(NOTES_HELP)
     .getId();
 
@@ -289,6 +300,50 @@ function addMissedOrders() {
   Logger.log('Added ' + added.length + ' missed order(s): ' + added.map(o => o.orderNo).join(', '));
 }
 
+/**
+ * Sends a corrected confirmation email for every row in Orders whose Check cell contains
+ * "resend". Fix the quantities in the row first. Hoodies is recalculated from them.
+ */
+function resendConfirmations() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(300000);
+  const toSend = [];
+  try {
+    const sheet = openAll().sheet;
+    const head = sheetHead();
+    const col = name => head.indexOf(name);
+    const first = HEAD.length, n = variants().length;
+    const last = sheet.getLastRow();
+    const rows = last > 1 ? sheet.getRange(2, 1, last - 1, head.length).getValues() : [];
+    rows.forEach((r, i) => {
+      const check = String(r[col('Check')]);
+      if (!/resend/i.test(check)) return;
+      const row = i + 2;
+      const email = String(r[col('Email')]).trim();
+      const rest = check.split(';').map(x => x.trim()).filter(x => x && !/resend/i.test(x));
+      if (!email) {
+        sheet.getRange(row, col('Check') + 1).setValue(rest.concat('No email address: not re-sent').join('; '));
+        return;
+      }
+      const qty = r.slice(first, first + n).map(v => Number(v) || 0);
+      const count = qty.reduce((a, b) => a + b, 0);
+      sheet.getRange(row, col('Hoodies') + 1).setValue(count);
+      sheet.getRange(row, col('Check') + 1).setValue(rest.concat('Corrected email sent').join('; '));
+      toSend.push({
+        sheet: sheet, row: row, orderNo: String(r[col('Order no')]), corrected: true,
+        name: String(r[col('Name')]).trim(), email: email, count: count,
+        notes: String(r[col('Notes / other quantities')]),
+        items: variants().map((v, k) => qty[k] ? v + ' × ' + qty[k] : '').filter(Boolean)
+      });
+    });
+  } finally {
+    lock.releaseLock();
+  }
+  toSend.forEach(sendConfirmation);
+  Logger.log('Corrected emails sent: ' + (toSend.map(o => o.orderNo).join(', ') || 'none') +
+    '. (Type "resend" in a row\'s Check cell to choose it.)');
+}
+
 function openAll() {
   const props = PropertiesService.getScriptProperties();
   return {
@@ -317,16 +372,22 @@ function recordResponse(ctx, response) {
   };
 
   // Match grid answers by row title, so editing the grid's rows cannot shift columns.
+  // Rows are colours and the answer is a size. (Rows named colour－size with a number
+  // as the answer come from forms made before this change, and are still understood.)
   const gridRows = ctx.form.getItemById(ctx.ids.grid).asGridItem().getRows();
   const grid = answer('grid') || [];
-  const byTitle = {};
+  const qty = variants().map(() => 0);
   const unknown = [];
   gridRows.forEach((title, i) => {
-    const n = Number(grid[i]) || 0;
-    if (variants().indexOf(title) >= 0) byTitle[title] = n;
-    else if (n) unknown.push(title + ' × ' + n);
+    const a = grid[i];
+    if (!a) return;
+    const colour = CONFIG.colours.indexOf(title);
+    const size = CONFIG.sizes.indexOf(String(a));
+    const oldRow = variants().indexOf(title);
+    if (colour >= 0 && size >= 0) qty[colour * CONFIG.sizes.length + size] += 1;
+    else if (oldRow >= 0 && Number(a)) qty[oldRow] += Number(a);
+    else unknown.push(title + '：' + a);
   });
-  const qty = variants().map(v => byTitle[v] || 0);
   const count = qty.reduce((a, b) => a + b, 0);
   const notes = answer('notes');
 
@@ -340,6 +401,7 @@ function recordResponse(ctx, response) {
   const check = [
     repeat ? 'Same email has another order' : '',
     notes ? 'See notes' : '',
+    tooManyOfAColour(qty) ? 'More than one of a colour' : '',
     unknown.length ? 'Not counted (grid row not in sheet): ' + unknown.join(', ') : '',
     count === 0 && !notes && !unknown.length ? 'No hoodies chosen' : ''
   ].filter(Boolean).join('; ');
@@ -361,19 +423,19 @@ function recordResponse(ctx, response) {
 function sendConfirmation(o) {
   const body =
     o.name + ' 校友您好：\n\n' +
+    (o.corrected ? '此電郵更正較早前發出的訂購確認，請以此電郵為準。\n\n' : '') +
     '多謝訂購 Hoodie！您的訂單編號是 ' + o.orderNo + '。\n\n' +
-    '訂購數量：\n' + (o.items.length ? o.items.join('\n') : '（未有選擇）') + '\n' +
+    '訂購款式：\n' + (o.items.length ? o.items.join('\n') : '（未有選擇）') + '\n' +
     '合共：' + o.count + ' 件\n' +
-    '應付金額：AUD $' + o.count * CONFIG.payment.price +
-    (o.notes ? '（未計備註中的數量）' : '') + '\n' +
-    (o.notes ? '備註／其他數量：' + o.notes + '\n' : '') +
+    '應付金額：AUD $' + o.count * CONFIG.payment.price + '\n' +
+    (o.notes ? NOTES_TITLE + '：' + o.notes + '\n' : '') +
     '\n' + DELIVERY_TITLE + '：\n' + DELIVERY_TEXT + '\n\n' +
     PAYMENT_TITLE + '：\n' + paymentText().replace('（見確認電郵）', ' ' + o.orderNo + ' ') + '\n\n' +
     '如需更改訂單，請直接回覆此電郵，並註明訂單編號 ' + o.orderNo + '。\n\n' +
     datesText();
   try {
     MailApp.sendEmail(o.email,
-      (TEST_MODE ? '[TEST] ' : '') + 'Hoodie 訂購確認 ' + o.orderNo, body);
+      (TEST_MODE ? '[TEST] ' : '') + (o.corrected ? '更正：' : '') + 'Hoodie 訂購確認 ' + o.orderNo, body);
   } catch (err) {
     console.error('Confirmation email for ' + o.orderNo + ' not sent: ' + err);
     const cell = o.sheet.getRange(o.row, sheetHead().indexOf('Check') + 1);
@@ -446,6 +508,7 @@ function importWhatsAppOrders() {
       const count = qty.reduce((a, b) => a + b, 0);
       const check = [
         names.includes(order.name.toLowerCase()) ? 'Same name has another order' : '',
+        tooManyOfAColour(qty) ? 'More than one of a colour' : '',
         order.qty ? '' : 'Could not read size or colour: enter quantities by hand'
       ].filter(Boolean).join('; ');
       names.push(order.name.toLowerCase());
@@ -541,14 +604,30 @@ function upgradeExistingForm() {
     }, Number(props.getProperty('lastOrder') || 0));
     props.setProperty('lastOrder', String(highest));
 
-    // 4. Form: email check, "Clear selection" hint, quantity choices 1-3, description, try-on details, size chart,
+    // 4. Form: email check, "Clear selection" hint, colour × size grid, description, try-on details, size chart,
     //    delivery section, notes hint and bank details (replacing the old demo payment section).
     const form = ctx.form;
+    const oldGrid = form.getItemById(ctx.ids.grid).asGridItem();
+    if (oldGrid.getRows().join('|') === CONFIG.colours.join('|')) {
+      oldGrid.setTitle(GRID_TITLE).setHelpText(GRID_HELP).setColumns(CONFIG.sizes);
+    } else {
+      // Old colour－size × quantity grid: replace it with colour × size. Deleting the old
+      // grid deletes its answers in the form, so every response must already be in Orders.
+      const missing = unused.filter(u => !used.has(u.id)).length;
+      if (missing) {
+        throw new Error(missing + ' form response(s) are not in Orders yet. Run addMissedOrders, ' +
+          'then run upgradeExistingForm again. (Nothing on the form was changed.)');
+      }
+      const newGrid = addGrid(form);
+      form.moveItem(newGrid.getIndex(), oldGrid.getIndex());
+      form.deleteItem(oldGrid);
+      ctx.ids.grid = newGrid.getId();
+      props.setProperty('ids', JSON.stringify(ctx.ids));
+    }
     setUpEmailItem(form.getItemById(ctx.ids.email).asTextItem());
-    form.getItemById(ctx.ids.grid).asGridItem().setHelpText(GRID_HELP).setColumns(GRID_COLUMNS);
     form.setDescription(description());
     const notesItem = form.getItemById(ctx.ids.notes);
-    notesItem.asParagraphTextItem().setHelpText(NOTES_HELP);
+    notesItem.asParagraphTextItem().setTitle(NOTES_TITLE).setHelpText(NOTES_HELP);
     let hasDelivery = false, hasSize = false, hasPayment = false;
     form.getItems(FormApp.ItemType.SECTION_HEADER).forEach(item => {
       const title = item.getTitle();

@@ -19,24 +19,25 @@ All three are in `images/`.
    If the edit page has a **Publish** button, click it.
 5. Submit these from the members' link, using your own email:
 
-| # | Quantities in the grid | 備註／其他數量 |
+| # | Sizes ticked in the grid | 備註 |
 |---|---|---|
-| 1 | Navy M: 1 | (blank) |
-| 2 | Oatmeal XL: 3, Gunmetal L: 1 | (blank) |
+| 1 | Navy: M | (blank) |
+| 2 | Oatmeal: L, Navy: L, Gunmetal: L | (blank) |
 | 3 | (none) | 試身後再決定 |
 
 6. Check:
    - The three pictures show, each under the right colour.
    - The try-on notice (26-27/12, 12 - 4 pm, 22 Wares Avenue, Preston, or text 0433 66 28 00)
      and then 尺寸表 (M/L/XL, in cm) show before the grid, and 取送方式 shows just before
-     備註／其他數量.
+     備註.
    - 付款資料 is last, with the price (AUD $30) and the association's bank account
      (BSB 033-385, Account 988 275).
    - Typing an address without "@" in 聯絡電郵 is refused.
-   - Each grid row offers 1, 2 or 3.
+   - The grid has one row per colour and the columns M, L, XL. Each row takes only one tick,
+     so nobody can order two of the same colour.
    - `Orders` has HOODIE001 to 003. Orders 2 and 3 are flagged "Same email", and order 3
      is also flagged "See notes".
-   - `Supplier summary`: Ordered total is 5, Paid is 0. Tick **Paid** on order 2: Paid is 4.
+   - `Supplier summary`: Ordered total is 4, Paid is 0. Tick **Paid** on order 2: Paid is 3.
 7. Check the confirmation emails: see **Email test** below.
 8. Run `closeOrders`, reload the members' link and check that it shows the closed notice.
 
@@ -52,8 +53,8 @@ sent from the Google account that runs the script, and replies go back to it.
 | Email | 訂購數量 | 合共 | 應付金額 |
 |---|---|---|---|
 | HOODIE001 | 深藍色 Navy－M × 1 | 1 件 | AUD $30 |
-| HOODIE002 | 燕麥色 Oatmeal－XL × 3, 鐵灰色 Gunmetal－L × 1 | 4 件 | AUD $120 |
-| HOODIE003 | （未有選擇）, and 備註／其他數量：試身後再決定 | 0 件 | AUD $0（未計備註中的數量） |
+| HOODIE002 | 燕麥色 Oatmeal－L × 1, 深藍色 Navy－L × 1, 鐵灰色 Gunmetal－L × 1 | 3 件 | AUD $90 |
+| HOODIE003 | （未有選擇）, and 備註：試身後再決定 | 0 件 | AUD $0 |
 
 3. In every email, check:
    - 取送方式 (自取 recommended, Aus Post at own cost).
@@ -68,6 +69,10 @@ sent from the Google account that runs the script, and replies go back to it.
    `addMissedOrders`. The log says "Added 1 missed order(s): HOODIE004", `Orders` has a
    new HOODIE004 row for Navy M, and a new `[TEST] Hoodie 訂購確認 HOODIE004` email arrives.
    (The number is new because numbers are never reused.)
+6. Test a corrected email: in the HOODIE002 row, change Gunmetal－L to 0 and type `resend`
+   in its **Check** cell. Run `resendConfirmations`. **Hoodies** becomes 2, Check says
+   "Corrected email sent", and a `[TEST] 更正：Hoodie 訂購確認 HOODIE002` email arrives
+   showing 2 件, AUD $60.
 
 To send to more than one inbox, submit again using a second email address: that order is
 not flagged "Same email".
@@ -96,10 +101,15 @@ and keep the same link:
    response.
 
 It adds the **Response ID** column, carries the order numbers on from the highest one used,
-updates the form (email check, "Clear selection" hint, quantities 1-3 in the grid, description, try-on details, 尺寸表, 取送方式
+updates the form (email check, "Clear selection" hint, colour × size grid, description, try-on details, 尺寸表, 取送方式
 section, Aus Post hint on 備註, and the 付款資料 bank details in place of the old demo payment section), and adds the `WhatsApp paste`
 tab if it is missing. Running it again does no harm. It stops without changing anything if
 the colours or sizes in `CONFIG` no longer match the spreadsheet's columns.
+
+If the form still has the old grid (rows like 深藍色 Navy－L, columns 1／2／3), it is
+replaced by the colour × size grid. The old grid's answers are deleted with it, so the
+upgrade first checks that every form response is already in `Orders`; if not, it stops
+and asks you to run `addMissedOrders` first.
 
 ## WhatsApp orders (接龍)
 1. Copy the whole 接龍 message from WhatsApp.
@@ -129,5 +139,11 @@ imported are skipped. A line someone edited counts as new, so look out for the
   `addMissedOrders`. It adds every form response that is not yet in `Orders` and emails
   those members. Leave the **Response ID** column alone; it is how this works.
 - Deleting a row in `Orders` is fine: order numbers are never reused.
+- To correct an order and email the member again: fix the numbers in its row, type `resend`
+  in its **Check** cell, and run `resendConfirmations`. It recalculates **Hoodies**, sends a
+  "更正：" email with the corrected order and amount, and writes "Corrected email sent" in
+  Check. You can mark several rows and send them all in one run.
+- A row flagged "More than one of a colour" came from WhatsApp or the old grid: check with
+  the member, since each colour is limited to one.
 - After closing, order from the **Paid** column of `Supplier summary`.
 - Tick **Handed over** as hoodies go out.
