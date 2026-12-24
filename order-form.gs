@@ -120,6 +120,9 @@ function paymentText() {
     '轉帳時請在付款備註填寫訂單編號（見確認電郵）及姓名。如選 Aus Post 郵寄，郵費另計。';
 }
 
+// Quantity choices per colour/size. Answers are read as numbers, so more can be added.
+const GRID_COLUMNS = ['1', '2', '3'];
+
 const GRID_HELP = '如選錯，可按此題下方的「Clear selection」，清除此題的選擇後再重新選擇。';
 
 function setUpEmailItem(item) {
@@ -164,7 +167,7 @@ function createOrderForm() {
     .setTitle('請選擇所需顏色及尺碼的數量（只選想訂購的款式，其餘留空）')
     .setHelpText(GRID_HELP)
     .setRows(variants())
-    .setColumns(['1', '2'])
+    .setColumns(GRID_COLUMNS)
     .getId();
 
   form.addSectionHeaderItem().setTitle(DELIVERY_TITLE).setHelpText(DELIVERY_TEXT);
@@ -538,11 +541,11 @@ function upgradeExistingForm() {
     }, Number(props.getProperty('lastOrder') || 0));
     props.setProperty('lastOrder', String(highest));
 
-    // 4. Form: email check, "Clear selection" hint, description, try-on details, size chart,
+    // 4. Form: email check, "Clear selection" hint, quantity choices 1-3, description, try-on details, size chart,
     //    delivery section, notes hint and bank details (replacing the old demo payment section).
     const form = ctx.form;
     setUpEmailItem(form.getItemById(ctx.ids.email).asTextItem());
-    form.getItemById(ctx.ids.grid).asGridItem().setHelpText(GRID_HELP);
+    form.getItemById(ctx.ids.grid).asGridItem().setHelpText(GRID_HELP).setColumns(GRID_COLUMNS);
     form.setDescription(description());
     const notesItem = form.getItemById(ctx.ids.notes);
     notesItem.asParagraphTextItem().setHelpText(NOTES_HELP);

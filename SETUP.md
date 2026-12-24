@@ -22,7 +22,7 @@ All three are in `images/`.
 | # | Quantities in the grid | 備註／其他數量 |
 |---|---|---|
 | 1 | Navy M: 1 | (blank) |
-| 2 | Oatmeal XL: 2, Gunmetal L: 1 | (blank) |
+| 2 | Oatmeal XL: 3, Gunmetal L: 1 | (blank) |
 | 3 | (none) | 試身後再決定 |
 
 6. Check:
@@ -33,9 +33,10 @@ All three are in `images/`.
    - 付款資料 is last, with the price (AUD $30) and the association's bank account
      (BSB 033-385, Account 988 275).
    - Typing an address without "@" in 聯絡電郵 is refused.
+   - Each grid row offers 1, 2 or 3.
    - `Orders` has HOODIE001 to 003. Orders 2 and 3 are flagged "Same email", and order 3
      is also flagged "See notes".
-   - `Supplier summary`: Ordered total is 4, Paid is 0. Tick **Paid** on order 2: Paid is 3.
+   - `Supplier summary`: Ordered total is 5, Paid is 0. Tick **Paid** on order 2: Paid is 4.
 7. Check the confirmation emails: see **Email test** below.
 8. Run `closeOrders`, reload the members' link and check that it shows the closed notice.
 
@@ -51,7 +52,7 @@ sent from the Google account that runs the script, and replies go back to it.
 | Email | 訂購數量 | 合共 | 應付金額 |
 |---|---|---|---|
 | HOODIE001 | 深藍色 Navy－M × 1 | 1 件 | AUD $30 |
-| HOODIE002 | 燕麥色 Oatmeal－XL × 2, 鐵灰色 Gunmetal－L × 1 | 3 件 | AUD $90 |
+| HOODIE002 | 燕麥色 Oatmeal－XL × 3, 鐵灰色 Gunmetal－L × 1 | 4 件 | AUD $120 |
 | HOODIE003 | （未有選擇）, and 備註／其他數量：試身後再決定 | 0 件 | AUD $0（未計備註中的數量） |
 
 3. In every email, check:
@@ -95,7 +96,7 @@ and keep the same link:
    response.
 
 It adds the **Response ID** column, carries the order numbers on from the highest one used,
-updates the form (email check, "Clear selection" hint, description, try-on details, 尺寸表, 取送方式
+updates the form (email check, "Clear selection" hint, quantities 1-3 in the grid, description, try-on details, 尺寸表, 取送方式
 section, Aus Post hint on 備註, and the 付款資料 bank details in place of the old demo payment section), and adds the `WhatsApp paste`
 tab if it is missing. Running it again does no harm. It stops without changing anything if
 the colours or sizes in `CONFIG` no longer match the spreadsheet's columns.
