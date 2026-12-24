@@ -607,9 +607,11 @@ function upgradeExistingForm() {
     // 4. Form: email check, "Clear selection" hint, colour × size grid, description, try-on details, size chart,
     //    delivery section, notes hint and bank details (replacing the old demo payment section).
     const form = ctx.form;
-    const oldGrid = form.getItemById(ctx.ids.grid).asGridItem();
-    if (oldGrid.getRows().join('|') === CONFIG.colours.join('|')) {
-      oldGrid.setTitle(GRID_TITLE).setHelpText(GRID_HELP).setColumns(CONFIG.sizes);
+    // form.deleteItem() needs a plain Item (or an index), not a GridItem.
+    const oldItem = form.getItemById(ctx.ids.grid);
+    const isNewLayout = item => item.asGridItem().getRows().join('|') === CONFIG.colours.join('|');
+    if (isNewLayout(oldItem)) {
+      oldItem.asGridItem().setTitle(GRID_TITLE).setHelpText(GRID_HELP).setColumns(CONFIG.sizes);
     } else {
       // Old colour－size × quantity grid: replace it with colour × size. Deleting the old
       // grid deletes its answers in the form, so every response must already be in Orders.
@@ -618,10 +620,15 @@ function upgradeExistingForm() {
         throw new Error(missing + ' form response(s) are not in Orders yet. Run addMissedOrders, ' +
           'then run upgradeExistingForm again. (Nothing on the form was changed.)');
       }
-      const newGrid = addGrid(form);
-      form.moveItem(newGrid.getIndex(), oldGrid.getIndex());
-      form.deleteItem(oldGrid);
-      ctx.ids.grid = newGrid.getId();
+      // Reuse a colour × size grid left by an earlier run that stopped part-way.
+      const leftover = form.getItems(FormApp.ItemType.GRID)
+        .filter(item => item.getId() !== oldItem.getId() && isNewLayout(item));
+      leftover.slice(1).forEach(item => form.deleteItem(item));
+      const newItem = leftover.length ? leftover[0] : form.getItemById(addGrid(form).getId());
+      newItem.asGridItem().setTitle(GRID_TITLE).setHelpText(GRID_HELP).setColumns(CONFIG.sizes);
+      form.moveItem(newItem.getIndex(), oldItem.getIndex());
+      form.deleteItem(oldItem);
+      ctx.ids.grid = newItem.getId();
       props.setProperty('ids', JSON.stringify(ctx.ids));
     }
     setUpEmailItem(form.getItemById(ctx.ids.email).asTextItem());
