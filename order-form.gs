@@ -123,7 +123,7 @@ function paymentText() {
 
 // One row per colour, one column per size: Google Forms allows one tick per row,
 // so a member can order at most one hoodie of each colour.
-const GRID_TITLE = '請選擇每款顏色所需的尺碼（每色最多一件，不需要的顏色留空）';
+const GRID_TITLE = '請選擇每款顏色所需的尺碼（每色最多一件，不需要的顏色留空，如需多於一件請在備註註明）';
 
 const GRID_HELP = '如選錯，可按此題下方的「Clear selection」，清除此題的選擇後再重新選擇。';
 
